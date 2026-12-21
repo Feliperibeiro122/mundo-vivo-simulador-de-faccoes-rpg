@@ -70,7 +70,51 @@
   .toolbar-secondary { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 8px auto 0; }
 
   .tabs { display: flex; max-width: 1400px; margin: 8px auto 0; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-  #colHooks, #colThreads, #colRumors { display: none; grid-column: 1 / -1; }
+  #colHooks, #colThreads, #colRumors, #colPanel { display: none; grid-column: 1 / -1; }
+  main.tab-panel #colPanel { display: block; }
+  main.tab-panel #colFactions, main.tab-panel #colChron { display: none; }
+  .panel-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
+  .panel-box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .panel-box > h3 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .row-tools input[type=text], .row-tools input[type=number], .row-tools select { width: auto; min-width: 0; flex: 1 1 110px; }
+  .row-tools input.num { flex: 0 0 76px; }
+  .session-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .session-list button.on { border-color: var(--accent); color: var(--accent); }
+  .note-field { display: grid; gap: 4px; }
+  .note-field .lbl { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
+  .note-field textarea { min-height: 80px; }
+  .search-hit { background: #12151b; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer; font-size: 14px; }
+  .search-hit:hover { border-color: var(--accent); }
+  .search-hit mark { background: rgba(217,173,82,.35); color: inherit; border-radius: 3px; }
+  .party-row { display: flex; align-items: center; gap: 8px; background: #12151b; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 14px; }
+  .party-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .party-row.off { opacity: .5; }
+  .combat-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .round { font-weight: 700; color: var(--accent); }
+  .cbt { background: #12151b; border: 1px solid var(--line); border-left: 5px solid var(--c, #555); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
+  .cbt.acting { border-color: var(--accent); border-left-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 16px rgba(217,173,82,.25); }
+  .cbt.down { opacity: .5; }
+  .cbt.down .cname { text-decoration: line-through; }
+  .cbt-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .cbt-top .init { width: 58px; flex: 0 0 58px; text-align: center; font-weight: 700; font-size: 16px; padding: 4px; }
+  .cbt-top .cname { font-weight: 600; flex: 1; min-width: 90px; word-break: break-word; }
+  .cbt-top .mv { display: inline-flex; gap: 4px; margin-left: auto; }
+  .cbt-top .acting-tag { color: var(--accent); font-weight: 700; font-size: 12px; text-transform: uppercase; }
+  .hpbar { height: 6px; border-radius: 3px; background: #2a2f39; overflow: hidden; }
+  .hpbar span { display: block; height: 100%; background: var(--ok); }
+  .hpbar span.mid { background: #e0b04f; }
+  .hpbar span.low { background: var(--danger); }
+  .cbt-ctrl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+  .cbt-ctrl input.amt { width: 64px; flex: 0 0 64px; padding: 4px 6px; }
+  .cond { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid #5c4380; color: #cfadf5; display: inline-flex; gap: 6px; align-items: center; }
+  .cond button { min-height: 0; padding: 0 4px; border: 0; background: none; color: inherit; font-size: 13px; }
+  .clog { font-size: 13px; color: var(--muted); display: grid; gap: 2px; max-height: 140px; overflow-y: auto; }
+  .name-out { display: grid; gap: 6px; }
+  .name-row { display: flex; align-items: center; gap: 6px; background: #12151b; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  .name-row .nm { flex: 1; font-weight: 600; min-width: 0; word-break: break-word; }
+  .name-row .tag { font-size: 11px; color: var(--muted); }
+  @media (max-width: 900px) { .panel-grid { grid-template-columns: 1fr; } }
   main.tab-rumors #colRumors { display: block; }
   main.tab-rumors #colFactions, main.tab-rumors #colChron { display: none; }
   .rumor-card { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--c, #555); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -333,6 +377,7 @@
     <button data-tab="hooks">Ganchos <span id="hookCount"></span></button>
     <button data-tab="threads">Fios soltos <span id="threadCount"></span></button>
     <button data-tab="rumors">Boatos <span id="rumorCount"></span></button>
+    <button data-tab="panel">Painel <span id="panelCount"></span></button>
   </nav>
 </header>
 
@@ -403,6 +448,31 @@
     </div>
     <p class="hint" style="margin:-4px 0 10px">O grau (verdadeiro, exagerado ou falso) só aparece aqui. A tela dos jogadores mostra apenas os boatos aprovados, sem grau.</p>
     <div id="rumorList" class="hooks"></div>
+  </section>
+  <section class="col" id="colPanel">
+    <h2><span>Painel de sessão</span></h2>
+    <div class="panel-grid">
+      <div class="panel-box" id="notesBox">
+        <h3><span>Anotações</span><button class="small" data-act="sessnew">＋ Nova sessão</button></h3>
+        <input type="text" id="noteSearch" placeholder="Buscar em todas as sessões…" aria-label="Buscar nas anotações">
+        <div id="noteResults" class="name-out"></div>
+        <div id="sessionList" class="session-list"></div>
+        <div id="sessionEditor"></div>
+      </div>
+      <div class="panel-box" id="combatBox">
+        <h3><span>Iniciativa</span></h3>
+        <div id="partyBox"></div>
+        <div id="combatArea"></div>
+      </div>
+    </div>
+    <div class="panel-box section-gap" id="namesBox">
+      <h3><span>Gerador de nomes</span><button class="small" data-act="namelists">Minhas listas</button></h3>
+      <div class="row-tools">
+        <select id="nameStyle" aria-label="Estilo dos nomes"></select>
+        <button class="primary" data-act="namegen">🎲 Gerar nomes</button>
+      </div>
+      <div id="nameOut" class="name-out"></div>
+    </div>
   </section>
   <section class="col" id="colMap">
     <h2><span>Mapa</span></h2>
@@ -714,7 +784,7 @@
   }
 
   /* ===================== ESTADO ===================== */
-  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], threads: [], rumors: [], settings: { staleWeeks: 4 }, undo: null }; }
+  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], threads: [], rumors: [], settings: { staleWeeks: 4 }, panel: normalizePanel(null), undo: null }; }
 
   function normalizeRumor(r) {
     if (!r || typeof r !== 'object') throw new Error('Boato inválido.');
@@ -957,6 +1027,8 @@
       if (!hreg[r.regionId]) r.regionId = '';
       if (!thids[r.threadId]) r.threadId = '';
     });
+    // Painel de sessão (backups antigos não têm: abre com painel vazio)
+    out.panel = normalizePanel(s.panel);
     var stw = s.settings && typeof s.settings === 'object' ? Math.round(Number(s.settings.staleWeeks)) : NaN;
     out.settings = { staleWeeks: isFinite(stw) && stw >= 1 ? Math.min(52, stw) : 4 };
     out.undo = null; // o desfazer da última semana é mantido se vier no arquivo
@@ -1398,7 +1470,7 @@
     renderNpcList();
   }
 
-  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); renderThreadsTab(); renderRumorsTab(); }
+  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); renderThreadsTab(); renderRumorsTab(); renderPanelTab(); }
 
   /* ===================== RESUMO / CÓPIA ===================== */
   function weekSummary(n) {
@@ -1577,7 +1649,7 @@
     function v(k) { return esc(d[k] || ''); }
     function opts(list, val) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
     var body =
-      (preset ? '<p class="hint">Nome, cargo, jeito de falar e objetivo foram sorteados. Edite o que quiser antes de salvar. <button type="button" class="small" data-reroll>🎲 Sortear de novo</button></p>' : '') +
+      (preset && preset.speech ? '<p class="hint">Nome, cargo, jeito de falar e objetivo foram sorteados. Edite o que quiser antes de salvar. <button type="button" class="small" data-reroll>🎲 Sortear de novo</button></p>' : '') +
       '<div class="grid2"><label class="field"><span>Nome *</span><input type="text" name="name" maxlength="80" value="' + v('name') + '"></label>' +
       '<label class="field"><span>Facção</span><select name="factionId">' + opts(factionOptions('Sem facção'), d.factionId || '') + '</select></label></div>' +
       '<div class="grid2"><label class="field"><span>Cargo</span><input type="text" name="role" maxlength="80" value="' + v('role') + '"></label>' +
@@ -1590,7 +1662,7 @@
       '<label class="field"><span>Jeito de falar</span><textarea name="speech" rows="2">' + v('speech') + '</textarea></label>' +
       '<label class="field"><span>Segredo (fica oculto na ficha até você revelar)</span><textarea name="secret" rows="2">' + v('secret') + '</textarea></label>' +
       '<label class="field"><span>Anotações</span><textarea name="notes" rows="3">' + v('notes') + '</textarea></label>';
-    var form = openModal(isNew ? (preset ? 'NPC rápido' : 'Novo NPC') : 'Editar NPC', body, function (form) {
+    var form = openModal(isNew ? (preset && preset.speech ? 'NPC rápido' : 'Novo NPC') : 'Editar NPC', body, function (form) {
       var fd = new FormData(form);
       var data = {};
       ['name', 'factionId', 'role', 'region', 'attitude', 'status', 'wants', 'speech', 'secret', 'notes'].forEach(function (k) { data[k] = String(fd.get(k) || '').trim(); });
@@ -1897,7 +1969,7 @@
   var addMode = false;       // "Adicionar marcador"
   var placingRegionId = null; // região esperando um clique no mapa
   function currentMap() { return findMap(currentMapId) || state.maps[0] || null; }
-  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; deadlineQueue = []; rumorWeekSel = null; }
+  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; deadlineQueue = []; rumorWeekSel = null; panelSessionId = null; nameResults = []; }
 
   function pickImageFile() {
     return new Promise(function (res) {
@@ -3163,6 +3235,564 @@
     toast('O navegador bloqueou a nova janela; a tela foi baixada como arquivo.');
   }
 
+  /* ===================== PAINEL DE SESSÃO ===================== */
+  // d20 com rejeição (sem viés de módulo), usando o gerador criptográfico do navegador
+  var d20Override = null; // só para testes
+  function rollDie(sides) {
+    if (window.crypto && window.crypto.getRandomValues) {
+      var a = new Uint32Array(1), lim = Math.floor(0x100000000 / sides) * sides;
+      do { window.crypto.getRandomValues(a); } while (a[0] >= lim);
+      return (a[0] % sides) + 1;
+    }
+    return Math.floor(Math.random() * sides) + 1;
+  }
+  function d20() { return d20Override ? d20Override() : rollDie(20); }
+
+  function str(v) { return String(v == null ? '' : v); }
+  function normalizeSession(x) {
+    x = x && typeof x === 'object' ? x : {};
+    return { id: str(x.id) || uid(), number: Math.max(0, Math.round(Number(x.number) || 0)), date: str(x.date), title: str(x.title),
+      notes: str(x.notes), happened: str(x.happened), decisions: str(x.decisions), next: str(x.next) };
+  }
+  function normalizeCondition(c) {
+    var r = c.rounds == null || c.rounds === '' ? null : Math.round(Number(c.rounds));
+    return { id: str(c.id) || uid(), name: str(c.name).trim() || 'Condição', rounds: r != null && isFinite(r) && r > 0 ? r : null };
+  }
+  function normalizeCombatant(c) {
+    var hpMax = Math.max(0, Math.round(Number(c.hpMax) || 0));
+    var init = c.init == null || c.init === '' ? null : Math.round(Number(c.init));
+    return { id: str(c.id) || uid(), name: str(c.name).trim() || 'Combatente', kind: ['pc', 'npc', 'enemy'].indexOf(c.kind) >= 0 ? c.kind : 'enemy',
+      refId: str(c.refId), hpMax: hpMax, hp: clamp(c.hp == null ? hpMax : Math.round(Number(c.hp) || 0), 0, hpMax),
+      init: init != null && isFinite(init) ? init : null, tie: Array.isArray(c.tie) ? c.tie.map(Number).filter(isFinite) : [],
+      defeated: !!c.defeated, conditions: Array.isArray(c.conditions) ? c.conditions.filter(function (k) { return k && typeof k === 'object'; }).map(normalizeCondition) : [] };
+  }
+  function normalizeCombat(c) {
+    if (!c || typeof c !== 'object') return null;
+    var list = Array.isArray(c.combatants) ? c.combatants.filter(function (k) { return k && typeof k === 'object'; }).map(normalizeCombatant) : [];
+    var ids = list.map(function (k) { return k.id; });
+    var order = Array.isArray(c.order) ? c.order.map(String).filter(function (id, i, a) { return ids.indexOf(id) >= 0 && a.indexOf(id) === i; }) : [];
+    ids.forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+    return { id: str(c.id) || uid(), started: !!c.started, round: Math.max(0, Math.round(Number(c.round) || 0)),
+      current: ids.indexOf(str(c.current)) >= 0 ? str(c.current) : '', combatants: list, order: order,
+      log: Array.isArray(c.log) ? c.log.map(String).slice(-30) : [],
+      history: Array.isArray(c.history) ? c.history.filter(function (h) { return typeof h === 'string'; }).slice(-30) : [] };
+  }
+  function normalizePanel(pn) {
+    pn = pn && typeof pn === 'object' ? pn : {};
+    return {
+      sessions: Array.isArray(pn.sessions) ? pn.sessions.filter(function (x) { return x && typeof x === 'object'; }).map(normalizeSession) : [],
+      party: Array.isArray(pn.party) ? pn.party.filter(function (x) { return x && typeof x === 'object' && str(x.name).trim(); }).map(function (x) {
+        return { id: str(x.id) || uid(), name: str(x.name).trim(), hpMax: Math.max(0, Math.round(Number(x.hpMax) || 0)), active: x.active !== false };
+      }) : [],
+      nameLists: Array.isArray(pn.nameLists) ? pn.nameLists.filter(function (x) { return x && typeof x === 'object' && str(x.name).trim(); }).map(function (x) {
+        return { id: str(x.id) || uid(), name: str(x.name).trim(), names: Array.isArray(x.names) ? x.names.map(str).map(function (n) { return n.trim(); }).filter(Boolean) : [] };
+      }) : [],
+      combat: normalizeCombat(pn.combat)
+    };
+  }
+
+  /* ----- anotações ----- */
+  var panelSessionId = null;
+  var NOTE_FIELDS = [['happened', 'O que aconteceu'], ['decisions', 'Decisões dos jogadores'], ['next', 'Para a próxima'], ['notes', 'Texto livre']];
+  function findSession(id) { for (var i = 0; i < state.panel.sessions.length; i++) if (state.panel.sessions[i].id === id) return state.panel.sessions[i]; return null; }
+  function sortedSessions() { return state.panel.sessions.slice().sort(function (a, b) { return b.number - a.number; }); }
+  function currentSession() { return findSession(panelSessionId) || sortedSessions()[0] || null; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function newSession() {
+    var max = state.panel.sessions.reduce(function (m, x) { return Math.max(m, x.number); }, 0);
+    var se = normalizeSession({ number: max + 1, date: today(), title: '' });
+    state.panel.sessions.push(se);
+    panelSessionId = se.id;
+    commit();
+    var t = document.querySelector('[data-note-field="title"]');
+    if (t) t.focus();
+    toast('Sessão ' + se.number + ' criada.');
+    return se;
+  }
+  function deleteSession(se) {
+    if (!se || !confirm('Excluir as anotações da sessão ' + se.number + (se.title ? ' (' + se.title + ')' : '') + '?')) return;
+    state.panel.sessions = state.panel.sessions.filter(function (x) { return x !== se; });
+    panelSessionId = null;
+    commit(); toast('Sessão excluída.');
+  }
+  function noteToThread(field) {
+    var se = currentSession();
+    if (!se) return;
+    var ta = document.querySelector('[data-note-field="' + field + '"]');
+    var text = ta ? ta.value : se[field];
+    var sel = ta && ta.selectionEnd > ta.selectionStart ? text.slice(ta.selectionStart, ta.selectionEnd).trim() : '';
+    var base = sel || (text.split('\n').filter(function (l) { return l.trim(); })[0] || '').trim();
+    if (!base) { toast('Escreva algo nesse campo (ou selecione um trecho) para virar fio.'); return; }
+    threadForm(null, { title: base.length > 140 ? base.slice(0, 137) + '…' : base, type: '',
+      description: 'Da sessão ' + se.number + (se.title ? ' — ' + se.title : '') + ' (' + labelOf(NOTE_FIELDS, field) + '):\n' + (sel || text).trim() });
+  }
+  function renderSessionList() {
+    var cur = currentSession();
+    $('sessionList').innerHTML = sortedSessions().map(function (x) {
+      return '<button class="small' + (cur && x.id === cur.id ? ' on' : '') + '" data-act="sesspick" data-sess="' + x.id + '">Sessão ' + x.number + (x.title ? ': ' + esc(x.title.length > 28 ? x.title.slice(0, 27) + '…' : x.title) : '') + '</button>';
+    }).join('');
+  }
+  function renderSessionEditor() {
+    var se = currentSession(), box = $('sessionEditor');
+    if (!se) { box.innerHTML = '<div class="empty">Nenhuma sessão anotada. Clique em <b>＋ Nova sessão</b>.</div>'; return; }
+    panelSessionId = se.id;
+    var id = se.id;
+    box.innerHTML = '<div class="grid3" style="grid-template-columns:90px 150px 1fr">' +
+        '<label class="field"><span>Nº</span><input type="number" min="0" data-note-field="number" data-sess="' + id + '" value="' + se.number + '"></label>' +
+        '<label class="field"><span>Data</span><input type="date" data-note-field="date" data-sess="' + id + '" value="' + esc(se.date) + '"></label>' +
+        '<label class="field"><span>Título</span><input type="text" data-note-field="title" data-sess="' + id + '" value="' + esc(se.title) + '" placeholder="Ex.: O baile da Rosa Negra"></label></div>' +
+      NOTE_FIELDS.map(function (f) {
+        return '<div class="note-field"><div class="lbl"><span>' + f[1] + '</span>' +
+          '<button class="small" data-act="note2thread" data-field="' + f[0] + '" title="Cria um fio solto com o trecho selecionado (ou a primeira linha)">🧵 Virar fio</button></div>' +
+          '<textarea data-note-field="' + f[0] + '" data-sess="' + id + '" rows="' + (f[0] === 'notes' ? 5 : 3) + '">' + esc(se[f[0]]) + '</textarea></div>';
+      }).join('') +
+      '<div class="row-tools" style="justify-content:space-between"><span class="hint" id="noteSaved">Salvo automaticamente</span>' +
+      '<button class="small danger" data-act="sessdel" data-sess="' + id + '">Excluir sessão</button></div>';
+  }
+  function renderNoteResults() {
+    var q = $('noteSearch').value.trim(), box = $('noteResults');
+    if (!q) { box.innerHTML = ''; return; }
+    var key = q.toLocaleLowerCase('pt-BR'), hits = [];
+    sortedSessions().forEach(function (x) {
+      [['title', 'Título']].concat(NOTE_FIELDS).forEach(function (f) {
+        var txt = x[f[0]] || '', i = txt.toLocaleLowerCase('pt-BR').indexOf(key);
+        if (i < 0) return;
+        var a = Math.max(0, i - 40), b = Math.min(txt.length, i + q.length + 60);
+        hits.push('<div class="search-hit" data-act="sesspick" data-sess="' + x.id + '"><b>Sessão ' + x.number + '</b> · ' + f[1] + '<br>' +
+          (a ? '…' : '') + esc(txt.slice(a, i)) + '<mark>' + esc(txt.slice(i, i + q.length)) + '</mark>' + esc(txt.slice(i + q.length, b)) + (b < txt.length ? '…' : '') + '</div>');
+      });
+    });
+    box.innerHTML = hits.length ? '<div class="label">' + hits.length + ' resultado(s)</div>' + hits.join('') : '<p class="hint">Nada encontrado para "' + esc(q) + '".</p>';
+  }
+
+  /* ----- grupo fixo ----- */
+  function findParty(id) { for (var i = 0; i < state.panel.party.length; i++) if (state.panel.party[i].id === id) return state.panel.party[i]; return null; }
+  function addPartyMember() {
+    var n = $('partyName').value.trim(), hp = Math.max(0, Math.round(Number($('partyHp').value) || 0));
+    if (!n) { toast('Digite o nome do jogador.'); $('partyName').focus(); return; }
+    state.panel.party.push({ id: uid(), name: n, hpMax: hp, active: true });
+    commit(); toast(n + ' entrou no grupo fixo.');
+    $('partyName').focus();
+  }
+  function partyForm(pm) {
+    if (!pm) return;
+    openModal('Editar jogador', '<label class="field"><span>Nome *</span><input type="text" name="pname" value="' + esc(pm.name) + '"></label>' +
+      '<label class="field"><span>PV máximo</span><input type="number" name="php" min="0" value="' + pm.hpMax + '"></label>', function (form) {
+      var n = form.elements['pname'].value.trim();
+      if (!n) return 'Digite o nome.';
+      pm.name = n; pm.hpMax = Math.max(0, Math.round(Number(form.elements['php'].value) || 0));
+      commit();
+    }, 'Salvar');
+  }
+  function renderParty() {
+    var party = state.panel.party;
+    $('partyBox').innerHTML = '<div class="label" style="margin-bottom:4px">Grupo fixo (marque quem está na sessão)</div>' +
+      (party.length ? '<div class="name-out">' + party.map(function (pm) {
+        return '<div class="party-row' + (pm.active ? '' : ' off') + '"><input type="checkbox" data-party-active="' + pm.id + '"' + (pm.active ? ' checked' : '') + ' aria-label="Está na sessão">' +
+          '<span class="nm">' + esc(pm.name) + '</span><span class="hint">PV ' + pm.hpMax + '</span>' +
+          '<button class="small" data-act="partyedit" data-pid="' + pm.id + '">Editar</button><button class="small danger" data-act="partydel" data-pid="' + pm.id + '" aria-label="Remover">×</button></div>';
+      }).join('') + '</div>' : '<p class="hint">Nenhum jogador cadastrado.</p>') +
+      '<div class="row-tools" style="margin-top:6px"><input type="text" id="partyName" placeholder="Nome do jogador" maxlength="60" aria-label="Nome do jogador">' +
+      '<input type="number" id="partyHp" class="num" min="0" placeholder="PV máx." aria-label="PV máximo">' +
+      '<button class="small" data-act="partyadd">＋ Jogador</button></div>';
+  }
+
+  /* ----- combate ----- */
+  function cbt() { return state.panel.combat; }
+  function findCbt(id) { var c = cbt(); if (!c) return null; for (var i = 0; i < c.combatants.length; i++) if (c.combatants[i].id === id) return c.combatants[i]; return null; }
+  function clog(msg) { var c = cbt(); c.log.push((c.started ? 'R' + c.round + ': ' : '') + msg); if (c.log.length > 30) c.log.shift(); }
+  function snapshotCombat() {
+    var c = cbt(), copy = Object.assign({}, c, { history: [] });
+    c.history.push(JSON.stringify(copy));
+    if (c.history.length > 30) c.history.shift();
+  }
+  function newCombat() {
+    if (cbt() && !confirm('Já existe um combate em andamento. Descartar e começar outro?')) return;
+    var list = state.panel.party.filter(function (pm) { return pm.active; }).map(function (pm) {
+      return normalizeCombatant({ name: pm.name, kind: 'pc', refId: pm.id, hpMax: pm.hpMax, hp: pm.hpMax });
+    });
+    state.panel.combat = normalizeCombat({ combatants: list, order: list.map(function (k) { return k.id; }), started: false, round: 0 });
+    commit();
+    toast('Novo combate com ' + list.length + ' jogador(es). Adicione os inimigos e role a iniciativa.');
+  }
+  // "Cultista x3" vira Cultista 1, Cultista 2 e Cultista 3 (continua a numeração se já houver)
+  function parseQty(name, qty) {
+    var m = /^(.*?)\s*[x×]\s*(\d{1,2})$/i.exec(name.trim());
+    if (m && m[1].trim()) return { base: m[1].trim(), qty: Math.min(30, Math.max(1, Number(m[2]))) };
+    return { base: name.trim(), qty: Math.min(30, Math.max(1, Math.round(Number(qty) || 1))) };
+  }
+  function addEnemies(name, qty, hp, npcId) {
+    var c = cbt();
+    if (!c) return [];
+    var pq = parseQty(name, qty);
+    if (!pq.base) return [];
+    var used = c.combatants.map(function (k) {
+      var m = new RegExp('^' + pq.base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (\\d+)$').exec(k.name);
+      return m ? Number(m[1]) : (k.name === pq.base ? 1 : 0);
+    });
+    var start = Math.max.apply(null, [0].concat(used));
+    var added = [];
+    for (var i = 1; i <= pq.qty; i++) {
+      var label = pq.qty === 1 && start === 0 ? pq.base : pq.base + ' ' + (start + i);
+      var k = normalizeCombatant({ name: label, kind: npcId ? 'npc' : 'enemy', refId: npcId || '', hpMax: hp, hp: hp });
+      c.combatants.push(k);
+      added.push(k);
+      if (c.started) { k.init = d20(); insertInOrder(k); clog(k.name + ' entra no combate (iniciativa ' + k.init + ').'); }
+      else c.order.push(k.id);
+    }
+    return added;
+  }
+  function addEnemiesFromForm() {
+    var name = $('enemyName').value.trim(), src = $('enemySource').value;
+    if (!name) { toast('Digite o nome do inimigo (ex.: Cultista x3).'); $('enemyName').focus(); return; }
+    var added = addEnemies(name, $('enemyQty').value, Math.max(0, Math.round(Number($('enemyHp').value) || 0)), src);
+    commit();
+    toast(added.length + ' combatente(s) adicionado(s)' + (cbt().started ? ' na ordem de iniciativa.' : '.'));
+  }
+  // compara duas sequências de desempate (maior vence)
+  function tieCmp(a, b) {
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      var x = a[i] == null ? -1 : a[i], y = b[i] == null ? -1 : b[i];
+      if (x !== y) return y - x;
+    }
+    return 0;
+  }
+  // desempate: novo d20 só entre os empatados, repetindo enquanto houver empate
+  function breakTies(group, depth) {
+    group.forEach(function (k) { k.tie = k.tie.slice(0, depth); k.tie.push(d20()); });
+    var byRoll = {};
+    group.forEach(function (k) { (byRoll[k.tie[depth]] = byRoll[k.tie[depth]] || []).push(k); });
+    Object.keys(byRoll).forEach(function (r) { if (byRoll[r].length > 1) breakTies(byRoll[r], depth + 1); });
+  }
+  function sortByInit(list) {
+    return list.slice().sort(function (a, b) { return (b.init == null ? -99 : b.init) - (a.init == null ? -99 : a.init) || tieCmp(a.tie, b.tie); });
+  }
+  function resolveAllTies(list) {
+    var groups = {};
+    list.forEach(function (k) { if (k.init != null) (groups[k.init] = groups[k.init] || []).push(k); });
+    Object.keys(groups).forEach(function (v) {
+      var g = groups[v];
+      if (g.length < 2) { g[0].tie = []; return; }
+      // só sorteia de novo se ainda houver empate não resolvido no grupo
+      var unresolved = g.some(function (a) { return g.some(function (b) { return a !== b && tieCmp(a.tie, b.tie) === 0; }); });
+      if (unresolved) { g.forEach(function (k) { k.tie = []; }); breakTies(g, 0); }
+    });
+  }
+  function rollInitiative() {
+    var c = cbt();
+    if (!c || !c.combatants.length) { toast('Adicione combatentes primeiro.'); return; }
+    snapshotCombat();
+    c.combatants.forEach(function (k) { k.init = d20(); k.tie = []; });
+    resolveAllTies(c.combatants);
+    c.order = sortByInit(c.combatants).map(function (k) { return k.id; });
+    c.started = true; c.round = 1;
+    var first = c.order.map(findCbt).filter(function (k) { return !k.defeated; })[0];
+    c.current = first ? first.id : '';
+    clog('Iniciativa rolada: ' + c.order.map(function (id) { var k = findCbt(id); return k.name + ' ' + k.init + (k.tie.length ? ' (desempate ' + k.tie.join('→') + ')' : ''); }).join(', ') + '.');
+    commit();
+    toast('Iniciativa rolada. Vez de ' + (first ? first.name : '—') + '.');
+  }
+  // valor editado à mão (por exemplo, dado físico): reordena e desempata só se precisar
+  function setInitiative(id, value) {
+    var c = cbt(), k = findCbt(id);
+    if (!c || !k) return;
+    var v = String(value).trim() === '' ? null : Math.round(Number(value));
+    if (v != null && !isFinite(v)) v = null;
+    if (v === k.init) return; // mesmo valor: não sorteia desempate de novo
+    k.init = v;
+    k.tie = [];
+    // novo empate com o valor editado: novo d20 entre todos os empatados
+    var group = k.init == null ? [] : c.combatants.filter(function (x) { return x.init === k.init; });
+    if (group.length > 1) { group.forEach(function (x) { x.tie = []; }); breakTies(group, 0); }
+    resolveAllTies(c.combatants);
+    c.order = sortByInit(c.combatants).map(function (x) { return x.id; });
+    if (!c.started && c.combatants.every(function (x) { return x.init != null; })) {
+      c.started = true; c.round = 1;
+      var first = c.order.map(findCbt).filter(function (x) { return !x.defeated; })[0];
+      c.current = first ? first.id : '';
+    }
+    clog('Iniciativa de ' + k.name + ' ajustada para ' + (k.init == null ? '—' : k.init) + '.');
+    commit();
+  }
+  // entra no meio da luta na posição certa; empate com quem já está é resolvido por novo d20
+  function insertInOrder(k) {
+    var c = cbt(), order = c.order.filter(function (id) { return id !== k.id; }), pos = order.length;
+    for (var i = 0; i < order.length; i++) {
+      var o = findCbt(order[i]);
+      if (o.init == null || o.init < k.init) { pos = i; break; }
+      if (o.init === k.init) {
+        var a, b;
+        do { a = d20(); b = d20(); } while (a === b);
+        if (a > b) { k.tie = [a]; pos = i; break; }
+      }
+    }
+    order.splice(pos, 0, k.id);
+    c.order = order;
+  }
+  function moveCombatant(id, dir) {
+    var c = cbt(), i = c.order.indexOf(id), j = i + dir;
+    if (i < 0 || j < 0 || j >= c.order.length) return;
+    c.order.splice(i, 1);
+    c.order.splice(j, 0, id);
+    clog(findCbt(id).name + ' foi movido na fila.');
+    commit();
+  }
+  function nextTurn() {
+    var c = cbt();
+    if (!c || !c.started) { toast('Role a iniciativa primeiro.'); return; }
+    var alive = c.order.filter(function (id) { return !findCbt(id).defeated; });
+    if (!alive.length) { toast('Todos os combatentes estão derrotados.'); return; }
+    snapshotCombat();
+    var actor = findCbt(c.current), ended = [];
+    // condições do combatente que acabou de agir diminuem 1 rodada
+    if (actor) {
+      actor.conditions = actor.conditions.filter(function (cd) {
+        if (cd.rounds == null) return true;
+        cd.rounds -= 1;
+        if (cd.rounds <= 0) { ended.push(cd.name + ' de ' + actor.name); return false; }
+        return true;
+      });
+    }
+    var i = c.order.indexOf(c.current), len = c.order.length, wrapped = false, next = null;
+    for (var step = 1; step <= len; step++) {
+      var raw = i + step;
+      if (raw >= len) wrapped = true;
+      var cand = findCbt(c.order[raw % len]);
+      if (!cand.defeated) { next = cand; break; }
+    }
+    if (wrapped || i < 0) c.round += 1;
+    c.current = next.id;
+    ended.forEach(function (t) { clog('⏰ Acabou: ' + t + '.'); });
+    clog('Vez de ' + next.name + '.');
+    commit();
+    toast((ended.length ? '⏰ Acabou: ' + ended.join('; ') + '. ' : '') + (wrapped ? 'Rodada ' + c.round + '. ' : '') + 'Vez de ' + next.name + '.');
+  }
+  function undoTurn() {
+    var c = cbt();
+    if (!c || !c.history.length) { toast('Nada para desfazer.'); return; }
+    var hist = c.history.slice(0, -1), prev = normalizeCombat(JSON.parse(c.history[c.history.length - 1]));
+    prev.history = hist;
+    state.panel.combat = prev;
+    commit();
+    toast('Último turno desfeito. Rodada ' + prev.round + (findCbt(prev.current) ? ', vez de ' + findCbt(prev.current).name : '') + '.');
+  }
+  function hpChange(id, sign) {
+    var k = findCbt(id), inp = document.querySelector('[data-camt="' + id + '"]');
+    if (!k) return;
+    var amt = Math.max(1, Math.round(Number(inp && inp.value) || 1));
+    var before = k.hp;
+    k.hp = clamp(k.hp + sign * amt, 0, k.hpMax);
+    clog(k.name + (sign < 0 ? ' sofre ' + amt + ' de dano' : ' recupera ' + amt + ' PV') + ' (' + before + ' → ' + k.hp + ').');
+    if (sign < 0 && k.hp === 0 && k.kind !== 'pc' && !k.defeated) { k.defeated = true; clog('💀 ' + k.name + ' foi derrotado.'); }
+    commit();
+  }
+  function toggleDefeated(id) {
+    var c = cbt(), k = findCbt(id);
+    if (!k) return;
+    k.defeated = !k.defeated;
+    clog(k.defeated ? '💀 ' + k.name + ' foi derrotado.' : k.name + ' voltou à luta.');
+    commit();
+  }
+  function removeCombatant(id) {
+    var c = cbt(), k = findCbt(id);
+    if (!k || !confirm('Tirar ' + k.name + ' do combate?')) return;
+    if (c.current === id) {
+      var i = c.order.indexOf(id), nxt = null;
+      for (var step = 1; step < c.order.length; step++) { var cand = findCbt(c.order[(i + step) % c.order.length]); if (!cand.defeated) { nxt = cand; break; } }
+      c.current = nxt ? nxt.id : '';
+    }
+    c.combatants = c.combatants.filter(function (x) { return x.id !== id; });
+    c.order = c.order.filter(function (x) { return x !== id; });
+    clog(k.name + ' saiu do combate.');
+    commit();
+  }
+  function conditionForm(id) {
+    var k = findCbt(id);
+    if (!k) return;
+    openModal('Condição em ' + k.name, '<label class="field"><span>Condição *</span><input type="text" name="cname" maxlength="40" placeholder="Ex.: Atordoado, Envenenado, Abençoado"></label>' +
+      '<label class="field"><span>Duração em rodadas (vazio = até remover)</span><input type="number" name="crounds" min="1" max="99" value="1"></label>' +
+      '<p class="hint">A duração diminui no fim de cada turno de ' + esc(k.name) + ', e o app avisa quando acabar.</p>', function (form) {
+      var n = form.elements['cname'].value.trim();
+      if (!n) return 'Escreva a condição.';
+      var cd = normalizeCondition({ name: n, rounds: form.elements['crounds'].value });
+      k.conditions.push(cd);
+      clog(k.name + ' ficou ' + cd.name + (cd.rounds ? ' por ' + cd.rounds + ' rodada(s)' : '') + '.');
+      commit();
+    }, 'Adicionar');
+  }
+  function removeCondition(id, condId) {
+    var k = findCbt(id);
+    if (!k) return;
+    k.conditions = k.conditions.filter(function (cd) { return cd.id !== condId; });
+    commit();
+  }
+  function endCombat() {
+    var c = cbt();
+    if (!c || !confirm('Encerrar o combate e salvar o resumo nas anotações da sessão?')) return;
+    var down = c.combatants.filter(function (k) { return k.defeated; }).map(function (k) { return k.name; });
+    var hurt = c.combatants.filter(function (k) { return !k.defeated && k.kind === 'pc'; }).map(function (k) { return k.name + ' ' + k.hp + '/' + k.hpMax + ' PV'; });
+    var summary = '⚔ Combate encerrado: ' + (c.started ? c.round : 0) + ' rodada(s). Derrotados: ' + (down.length ? down.join(', ') : 'ninguém') + '.' +
+      (hurt.length ? ' Jogadores ao fim: ' + hurt.join(', ') + '.' : '') + ' Participantes: ' + c.combatants.map(function (k) { return k.name; }).join(', ') + '.';
+    var se = currentSession() || newSessionSilent();
+    se.happened = (se.happened.trim() ? se.happened.replace(/\s+$/, '') + '\n\n' : '') + summary;
+    state.panel.combat = null;
+    panelSessionId = se.id;
+    commit();
+    toast('Combate encerrado. Resumo salvo na sessão ' + se.number + '.');
+  }
+  function newSessionSilent() {
+    var max = state.panel.sessions.reduce(function (m, x) { return Math.max(m, x.number); }, 0);
+    var se = normalizeSession({ number: max + 1, date: today() });
+    state.panel.sessions.push(se);
+    return se;
+  }
+  function renderCombat() {
+    var c = cbt(), area = $('combatArea');
+    if (!c) {
+      area.innerHTML = '<div class="row-tools"><button class="primary" data-act="combatnew">⚔ Novo combate</button>' +
+        '<span class="hint">Os jogadores marcados entram sozinhos. Iniciativa: 1d20 puro, sem bônus.</span></div>';
+      return;
+    }
+    var cur = findCbt(c.current);
+    var npcOpts = '<option value="">Criar na hora</option>' + state.npcs.slice().sort(byName).map(function (n) {
+      return '<option value="' + n.id + '">NPC: ' + esc(n.name) + (n.status === 'vivo' ? '' : ' (' + labelOf(STATUSES, n.status).toLowerCase() + ')') + '</option>';
+    }).join('');
+    var rows = c.order.map(function (id, idx) {
+      var k = findCbt(id), pct = k.hpMax ? Math.round(k.hp / k.hpMax * 100) : 0;
+      var color = k.kind === 'pc' ? '#6aa5e8' : k.kind === 'npc' ? '#b082e6' : '#e06363';
+      return '<div class="cbt' + (c.started && id === c.current ? ' acting' : '') + (k.defeated ? ' down' : '') + '" style="--c:' + color + '" data-cbt="' + id + '">' +
+        '<div class="cbt-top"><input type="number" class="init" data-cinit="' + id + '" value="' + (k.init == null ? '' : k.init) + '" placeholder="—" aria-label="Iniciativa de ' + esc(k.name) + '" title="Iniciativa (d20). Edite se o jogador rolou no dado físico.">' +
+          '<span class="cname">' + esc(k.name) + '</span>' +
+          (c.started && id === c.current ? '<span class="acting-tag">▶ age agora</span>' : '') +
+          (k.tie.length ? '<span class="hint" title="Desempate por novo d20">desempate ' + k.tie.join('→') + '</span>' : '') +
+          '<span class="badge">' + (k.kind === 'pc' ? 'Jogador' : k.kind === 'npc' ? 'NPC' : 'Inimigo') + '</span>' +
+          '<span class="mv"><button class="small" data-act="cup" data-cid="' + id + '"' + (idx === 0 ? ' disabled' : '') + ' aria-label="Subir">↑</button>' +
+          '<button class="small" data-act="cdownmove" data-cid="' + id + '"' + (idx === c.order.length - 1 ? ' disabled' : '') + ' aria-label="Descer">↓</button></span></div>' +
+        (k.hpMax ? '<div class="hpbar"><span class="' + (pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '') + '" style="width:' + pct + '%"></span></div>' : '') +
+        '<div class="cbt-ctrl"><b>' + k.hp + '/' + k.hpMax + ' PV</b>' +
+          '<input type="number" class="amt" min="1" data-camt="' + id + '" placeholder="qtd" aria-label="Quantidade de dano ou cura">' +
+          '<button class="small danger" data-act="cdmg" data-cid="' + id + '">− Dano</button><button class="small" data-act="cheal" data-cid="' + id + '">＋ Cura</button>' +
+          '<button class="small" data-act="ccond" data-cid="' + id + '">＋ Condição</button>' +
+          '<button class="small" data-act="cdown" data-cid="' + id + '">' + (k.defeated ? 'Reviver' : '💀 Derrotado') + '</button>' +
+          '<button class="small danger" data-act="cremove" data-cid="' + id + '" aria-label="Tirar do combate">×</button></div>' +
+        (k.conditions.length ? '<div class="chips">' + k.conditions.map(function (cd) {
+          return '<span class="cond">' + esc(cd.name) + (cd.rounds ? ' · ' + cd.rounds + ' rod.' : '') + '<button data-act="ccondx" data-cid="' + id + '" data-cond="' + cd.id + '" aria-label="Remover condição">×</button></span>';
+        }).join('') + '</div>' : '') + '</div>';
+    }).join('');
+    area.innerHTML =
+      '<div class="combat-head"><span class="round">' + (c.started ? 'Rodada ' + c.round + (cur ? ' — vez de ' + esc(cur.name) : '') : 'Combate preparado (iniciativa não rolada)') + '</span>' +
+        '<div class="row-tools"><button class="primary small" data-act="combatroll">🎲 Rolar iniciativa</button>' +
+        '<button class="small" data-act="combatnext"' + (c.started ? '' : ' disabled') + '>▶ Próximo turno</button>' +
+        '<button class="small" data-act="combatundo"' + (c.history.length ? '' : ' disabled') + '>↶ Desfazer turno</button>' +
+        '<button class="small danger" data-act="combatend">⏹ Encerrar combate</button></div></div>' +
+      '<div class="row-tools"><select id="enemySource" aria-label="Origem do inimigo">' + npcOpts + '</select>' +
+        '<input type="text" id="enemyName" placeholder="Nome (ex.: Cultista x3)" maxlength="60" aria-label="Nome do inimigo">' +
+        '<input type="number" id="enemyQty" class="num" min="1" max="30" value="1" aria-label="Quantidade" title="Quantidade">' +
+        '<input type="number" id="enemyHp" class="num" min="0" placeholder="PV" aria-label="PV de cada um">' +
+        '<button class="small" data-act="combatadd">＋ Adicionar</button></div>' +
+      (rows ? '<div class="name-out">' + rows + '</div>' : '<p class="hint">Nenhum combatente. Marque jogadores no grupo fixo ou adicione inimigos.</p>') +
+      (c.log.length ? '<div><div class="label">Registro</div><div class="clog">' + c.log.slice(-10).reverse().map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div></div>' : '');
+  }
+
+  /* ----- gerador de nomes ----- */
+  var NAME_STYLES = {
+    runeterra: { label: 'Runeterra', flavors: {
+      Noxus: { a: ['Kar', 'Vel', 'Dra', 'Mor', 'Sev', 'Tal', 'Zor', 'Vor', 'Riv', 'Kas'], b: ['ak', 'ius', 'ena', 'ova', 'ex', 'ira', 'an', 'eth', 'ys'], last: ['Quebra-Escudo', 'Ferro-Negro', 'do Bastião', 'Lâmina-Rubra', 'Mão-de-Cinza', 'Coroa-Partida'] },
+      Demacia: { first: ['Aldric', 'Lucienne', 'Gareth', 'Elise', 'Tobin', 'Marian', 'Cedric', 'Isolde', 'Bertrand', 'Colette', 'Roland', 'Amelie'], last: ['Escudo-Claro', 'de Alto Monte', 'Pedrabranca', 'Valcourt', 'Brasão-Dourado', 'Lumière'] },
+      Ionia: { a: ['Shi', 'Ka', 'Ren', 'Yu', 'Ma', 'Ta', 'Ko', 'Ai', 'Hi', 'Su'], b: ['ra', 'no', 'shi', 'ka', 'ri', 'en', 'yo', 'mi', 'ta'], last: ['do Vale das Flores', 'da Montanha Nevada', 'do Bosque Sussurrante', 'das Águas Calmas'] },
+      Freljord: { a: ['Bjor', 'Ulf', 'Sig', 'Hal', 'Ing', 'Ast', 'Tor', 'Run', 'Ey', 'Gun'], b: ['na', 'rik', 'vild', 'hild', 'dis', 'mar', 'geir', 'a', 'valdr'], last: ['Garra-de-Gelo', 'Filho do Inverno', 'Filha da Nevasca', 'Presa-de-Urso', 'Martelo-Frio'] },
+      Zaun: { first: ['Rix', 'Vexa', 'Nyx', 'Kip', 'Drez', 'Tam', 'Moxie', 'Grit', 'Sprocket', 'Pim'], last: ['Engrenagem', 'Faísca', 'Ferrugem', 'Válvula', 'das Fossas', 'Cano-Torto'] }
+    } },
+    fantasia: { label: 'Fantasia medieval', first: QUICK.first, last: QUICK.last },
+    elfico: { label: 'Élfico', a: ['Ae', 'Ela', 'Fae', 'Ili', 'Lae', 'Syl', 'Tha', 'Ny', 'Gal', 'Ari'], b: ['lith', 'rian', 'wen', 'thas', 'nor', 'diel', 'sha', 'riel', 'van'], last: ['Folha-de-Prata', 'Canção-do-Vento', 'Estrela-da-Manhã', 'Sussurro-Verde'] },
+    anao: { label: 'Anão', a: ['Bal', 'Dur', 'Thor', 'Grim', 'Brun', 'Kaz', 'Dor', 'Hel', 'Mor', 'Bor'], b: ['in', 'grim', 'dak', 'rak', 'li', 'rin', 'nar', 'gar', 'ek'], last: ['Barba-de-Ferro', 'Martelo-Pétreo', 'Forja-Rubra', 'Picareta-Funda', 'Escudo-de-Granito'] },
+    povo: { label: 'Gente do povo', first: ['Joaquim', 'Benedita', 'Tomé', 'Inês', 'Bastião', 'Rosa', 'Mateus', 'Leonor', 'Gaspar', 'Filipa', 'Simão', 'Clara'], last: ['da Ponte', 'do Moinho', 'Ferreiro', 'Pescador', 'das Couves', 'Carvoeiro', 'do Porto', 'Lavrador'] }
+  };
+  var nameResults = [];
+  function makeName(st) {
+    var first = st.first ? pick(st.first) : pick(st.a) + pick(st.b);
+    return first + (st.last && Math.random() < 0.7 ? ' ' + pick(st.last) : '');
+  }
+  function generateNames() {
+    var style = $('nameStyle').value, out = [], tries = 0;
+    if (style.indexOf('list:') === 0) {
+      var list = state.panel.nameLists.filter(function (l) { return 'list:' + l.id === style; })[0];
+      if (!list || !list.names.length) { toast('Essa lista está vazia. Edite em "Minhas listas".'); return; }
+      out = shuffle(list.names).slice(0, 8).map(function (n) { return { name: n, tag: list.name }; });
+    } else {
+      var st = NAME_STYLES[style] || NAME_STYLES.runeterra;
+      while (out.length < 8 && tries++ < 100) {
+        var tag = st.label, base = st;
+        if (st.flavors) { var keys = Object.keys(st.flavors), kf = pick(keys); base = st.flavors[kf]; tag = 'Runeterra · ' + kf; }
+        var nm = makeName(base);
+        if (!out.some(function (o) { return o.name === nm; })) out.push({ name: nm, tag: tag });
+      }
+    }
+    nameResults = out;
+    renderNames();
+  }
+  function renderNames() {
+    var sel = $('nameStyle'), prev = sel.value;
+    sel.innerHTML = Object.keys(NAME_STYLES).map(function (k) { return '<option value="' + k + '">' + esc(NAME_STYLES[k].label) + '</option>'; }).join('') +
+      state.panel.nameLists.map(function (l) { return '<option value="list:' + l.id + '">Minha lista: ' + esc(l.name) + ' (' + l.names.length + ')</option>'; }).join('');
+    if (prev && Array.prototype.some.call(sel.options, function (o) { return o.value === prev; })) sel.value = prev;
+    $('nameOut').innerHTML = nameResults.length ? nameResults.map(function (n) {
+      return '<div class="name-row"><span class="nm">' + esc(n.name) + '</span><span class="tag">' + esc(n.tag) + '</span>' +
+        '<button class="small" data-act="namecopy" data-name="' + esc(n.name) + '">📋 Copiar</button>' +
+        '<button class="small" data-act="namenpc" data-name="' + esc(n.name) + '">＋ NPC</button></div>';
+    }).join('') : '<p class="hint">Escolha um estilo e clique em <b>🎲 Gerar nomes</b>.</p>';
+  }
+  function nameListsModal() {
+    var lists = state.panel.nameLists;
+    var body = '<p class="hint" style="font-size:13px">Listas próprias aparecem no seletor de estilo. Um nome por linha.</p>' +
+      (lists.length ? lists.map(function (l, i) {
+        return '<div class="phr-block"><input type="text" name="ln' + i + '" value="' + esc(l.name) + '" aria-label="Nome da lista">' +
+          '<textarea name="lv' + i + '" rows="4" aria-label="Nomes da lista">' + esc(l.names.join('\n')) + '</textarea>' +
+          '<label class="check"><input type="checkbox" name="ld' + i + '"> Excluir esta lista</label></div>';
+      }).join('') : '') +
+      '<div class="phr-block"><div class="phr">Nova lista</div><input type="text" name="newName" placeholder="Nome da lista (ex.: Piratas de Águas de Sentina)">' +
+      '<textarea name="newNames" rows="4" placeholder="Um nome por linha"></textarea></div>';
+    openModal('Minhas listas de nomes', body, function (form) {
+      var el = form.elements, keep = [];
+      lists.forEach(function (l, i) {
+        if (el['ld' + i].checked) return;
+        var nm = el['ln' + i].value.trim();
+        if (!nm) return;
+        keep.push({ id: l.id, name: nm, names: linesToList(el['lv' + i].value) });
+      });
+      var nn = el['newName'].value.trim(), nv = linesToList(el['newNames'].value);
+      if (nn || nv.length) {
+        if (!nn) return 'Dê um nome à nova lista.';
+        keep.push({ id: uid(), name: nn, names: nv });
+      }
+      state.panel.nameLists = keep;
+      commit();
+      toast('Listas de nomes salvas.');
+    }, 'Salvar listas');
+  }
+  function copyPlain(text, msg) {
+    function fb() {
+      var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      toast(ok ? msg : 'Não foi possível copiar: ' + text);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast(msg); }, fb);
+    else fb();
+  }
+
+  function renderPanelTab() {
+    renderSessionList();
+    renderSessionEditor();
+    renderNoteResults();
+    renderParty();
+    renderCombat();
+    renderNames();
+    var c = cbt();
+    $('panelCount').textContent = c ? (c.started ? '⚔ R' + c.round : '⚔') : '';
+  }
+
   /* ===================== IMPORTAR / EXPORTAR ===================== */
   function exportJSON() {
     lastJob = collectImages().then(function (images) {
@@ -3270,6 +3900,29 @@
     if (!confirm('Apagar todas as facções e a crônica e começar um mundo novo? (Exporte antes se quiser guardar.)')) return;
     state = emptyState(); editingEntry = null; taggingEntry = null; resetUI(); lastJob = replaceImages({}); commit(); toast('Mundo novo criado.');
   });
+  // anotações: salvamento automático enquanto digita
+  var noteTimer = null;
+  document.addEventListener('input', function (ev) {
+    var t = ev.target;
+    if (t.dataset && t.dataset.noteField) {
+      var se = findSession(t.dataset.sess);
+      if (!se) return;
+      se[t.dataset.noteField] = t.dataset.noteField === 'number' ? Math.max(0, Math.round(Number(t.value) || 0)) : t.value;
+      clearTimeout(noteTimer);
+      $('noteSaved').textContent = 'Salvando…';
+      noteTimer = setTimeout(function () { save(); var ns = $('noteSaved'); if (ns) ns.textContent = 'Salvo automaticamente'; }, 350);
+    } else if (t.id === 'noteSearch') renderNoteResults();
+  });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.dataset && t.dataset.noteField) { clearTimeout(noteTimer); save(); renderSessionList(); var ns = $('noteSaved'); if (ns) ns.textContent = 'Salvo automaticamente'; }
+    if (t.dataset && t.dataset.partyActive) { var pm = findParty(t.dataset.partyActive); if (pm) { pm.active = t.checked; commit(); } }
+    if (t.dataset && t.dataset.cinit) setInitiative(t.dataset.cinit, t.value);
+    if (t.id === 'enemySource') {
+      var npc = findNpc(t.value);
+      if (npc) $('enemyName').value = npc.name;
+    }
+  });
   $('rumorWeek').addEventListener('change', function (ev) { rumorWeekSel = Number(ev.target.value); renderRumorList(); });
   $('rumorScope').addEventListener('change', function (ev) { rumorFilter.scope = ev.target.value; renderRumorList(); });
   $('rumorStatus').addEventListener('change', function (ev) { rumorFilter.status = ev.target.value; renderRumorList(); });
@@ -3375,6 +4028,29 @@
         if (h2) { var linkedT = threadOfHook(h2.id); if (linkedT) threadForm(linkedT); else threadForm(null, threadFromHook(h2)); }
         break;
       case 'threadquick': quickThread(); break;
+      case 'sessnew': newSession(); break;
+      case 'sesspick': panelSessionId = b.dataset.sess; $('noteSearch').value = ''; renderPanelTab(); break;
+      case 'sessdel': deleteSession(findSession(b.dataset.sess)); break;
+      case 'note2thread': noteToThread(b.dataset.field); break;
+      case 'partyadd': addPartyMember(); break;
+      case 'partydel': var pm = findParty(b.dataset.pid); if (pm && confirm('Remover ' + pm.name + ' do grupo fixo?')) { state.panel.party = state.panel.party.filter(function (x) { return x !== pm; }); commit(); } break;
+      case 'partyedit': partyForm(findParty(b.dataset.pid)); break;
+      case 'combatnew': newCombat(); break;
+      case 'combatadd': addEnemiesFromForm(); break;
+      case 'combatroll': rollInitiative(); break;
+      case 'combatnext': nextTurn(); break;
+      case 'combatundo': undoTurn(); break;
+      case 'combatend': endCombat(); break;
+      case 'cdmg': case 'cheal': hpChange(b.dataset.cid, act === 'cdmg' ? -1 : 1); break;
+      case 'cdown': toggleDefeated(b.dataset.cid); break;
+      case 'cup': case 'cdownmove': moveCombatant(b.dataset.cid, act === 'cup' ? -1 : 1); break;
+      case 'cremove': removeCombatant(b.dataset.cid); break;
+      case 'ccond': conditionForm(b.dataset.cid); break;
+      case 'ccondx': removeCondition(b.dataset.cid, b.dataset.cond); break;
+      case 'namegen': generateNames(); break;
+      case 'namelists': nameListsModal(); break;
+      case 'namecopy': copyPlain(b.dataset.name, 'Nome copiado: ' + b.dataset.name); break;
+      case 'namenpc': npcForm(null, { name: b.dataset.name }); break;
       case 'rumorgen': generateRumors(Number($('rumorWeek').value)); break;
       case 'rumorpaste': pasteRumorsForm(); break;
       case 'rumornew': rumorForm(null); break;
@@ -3480,6 +4156,8 @@
     generateRumors: function (n) { generateRumors(n); return clone(state.rumors); },
     parseRumorLines: function (t) { return parseRumorLines(t); },
     playersHTML: function (scope) { return playersHTML(playersRumors(scope)); },
+    setD20: function (fn) { d20Override = fn || null; },
+    combat: function () { return clone(state.panel.combat); },
     view: function () { var m = currentMap(); return m ? clone(mapView[m.id] || null) : null; },
     deleteFaction: function (id) { var n = deleteFaction(id); commit(); return n; },
     setState: function (s) { state = normalizeState(s); commit(); }
