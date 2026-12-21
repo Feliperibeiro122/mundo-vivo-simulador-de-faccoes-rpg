@@ -69,7 +69,43 @@
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
   .toolbar-secondary { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 8px auto 0; }
 
-  .tabs { display: none; max-width: 1400px; margin: 8px auto 0; gap: 6px; }
+  .tabs { display: flex; max-width: 1400px; margin: 8px auto 0; gap: 6px; }
+  .tabs .only-mob { display: none; }
+  .tabs [data-tab=chron] { display: none; }
+  #colNpcs { display: none; grid-column: 1 / -1; }
+  main.tab-npcs #colNpcs { display: block; }
+  main.tab-npcs #colFactions, main.tab-npcs #colChron { display: none; }
+
+  .npc-tools { display: grid; grid-template-columns: minmax(160px, 2fr) repeat(3, minmax(120px, 1fr)) auto auto; gap: 8px; margin-bottom: 12px; align-items: center; }
+  .npcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .npc-card { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--c, #555); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
+  .npc-card:hover { border-color: #4a5160; border-left-color: var(--c, #555); }
+  .npc-card.dead { opacity: .6; }
+  .npc-card h3 { margin: 0; font-size: 16px; flex: 1; word-break: break-word; }
+  .npc-sub { color: var(--muted); font-size: 13px; }
+  .npc-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .att-hostil { color: #f08a8a; border-color: #8a3a3a; }
+  .att-desconfiado { color: #f0b06a; border-color: #8a5f2a; }
+  .att-neutro { color: #c3c9d4; }
+  .att-amigavel { color: #7fd897; border-color: #2f6b3e; }
+  .att-aliado { color: var(--accent); border-color: var(--accent); }
+  .st-morto { color: #8a8f99; text-decoration: line-through; }
+  .st-desaparecido { color: #cfadf5; border-color: #5c4380; }
+  .st-preso { color: #f0b06a; border-color: #8a5f2a; }
+  .secret { background: #12151b; border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .secret.hidden-secret { color: var(--muted); font-style: italic; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #12151b; border: 1px solid var(--line); min-height: 0; cursor: pointer; }
+  .chip:hover { border-color: var(--c, var(--accent)); }
+  .chip.st-morto { text-decoration: line-through; }
+  .npc-picker { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; background: #12151b; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .npc-picker .opts { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 180px; overflow-y: auto; }
+  .npc-picker label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+  .sheet-grid .full { grid-column: 1 / -1; }
+  .sheet-grid p { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .hist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+  .hist li { background: #12151b; border-left: 3px solid var(--c, #666); border-radius: 6px; padding: 6px 10px; font-size: 14px; }
   .tabs button { flex: 1; }
   .tabs button.on { border-color: var(--accent); color: var(--accent); }
 
@@ -89,6 +125,7 @@
   .card.closed, .card.paused { opacity: .6; }
   .card-head { display: flex; align-items: center; gap: 8px; }
   .card-head h3 { margin: 0; font-size: 17px; flex: 1; word-break: break-word; }
+  .card .chips { margin-top: -2px; }
   .badge { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
   .badge.gold { color: var(--accent); border-color: var(--accent); }
   .card-body { display: flex; gap: 12px; align-items: center; }
@@ -162,7 +199,11 @@
 
   @media (max-width: 900px) {
     main { grid-template-columns: 1fr; padding: 12px; }
-    .tabs { display: flex; }
+    .tabs .only-mob { display: inline; }
+    .tabs .only-desk { display: none; }
+    .tabs [data-tab=chron] { display: block; }
+    .npc-tools { grid-template-columns: 1fr 1fr; }
+    .npc-tools .search { grid-column: 1 / -1; }
     main.tab-factions #colChron { display: none; }
     main.tab-chron #colFactions { display: none; }
   }
@@ -171,7 +212,8 @@
     .toolbar { width: 100%; }
     .toolbar button { flex: 1; }
     .grid2, .grid3 { grid-template-columns: 1fr; }
-    .factions { grid-template-columns: 1fr; }
+    .factions, .npcs { grid-template-columns: 1fr; }
+    .sheet-grid { grid-template-columns: 1fr; }
     .clock { width: 80px; height: 80px; flex-basis: 80px; }
   }
 </style>
@@ -197,8 +239,9 @@
     <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
   </div>
   <nav class="tabs" id="tabs">
-    <button data-tab="factions" class="on">Facções</button>
+    <button data-tab="factions" class="on"><span class="only-desk">Facções e crônica</span><span class="only-mob">Facções</span></button>
     <button data-tab="chron">Crônica</button>
+    <button data-tab="npcs">NPCs <span id="npcCount"></span></button>
   </nav>
 </header>
 
@@ -210,6 +253,18 @@
   <section class="col" id="colChron">
     <h2><span>Crônica</span></h2>
     <div id="chronicle"></div>
+  </section>
+  <section class="col" id="colNpcs">
+    <h2><span>NPCs</span></h2>
+    <div class="npc-tools">
+      <input type="text" id="npcSearch" class="search" placeholder="Buscar por nome…" aria-label="Buscar NPC por nome">
+      <select id="npcFilterFaction" aria-label="Filtrar por facção"></select>
+      <select id="npcFilterAttitude" aria-label="Filtrar por atitude"></select>
+      <select id="npcFilterStatus" aria-label="Filtrar por status"></select>
+      <button class="primary" data-act="npcnew">＋ Novo NPC</button>
+      <button data-act="npcquick">🎲 NPC rápido</button>
+    </div>
+    <div id="npcList" class="npcs"></div>
   </section>
 </main>
 
@@ -249,6 +304,46 @@
     avanca1: { label: 'Avança 1',  delta: 1 },
     avanca2: { label: 'Avança 2',  delta: 2 }
   };
+  var ATTITUDES = [['hostil', 'Hostil'], ['desconfiado', 'Desconfiado'], ['neutro', 'Neutro'], ['amigavel', 'Amigável'], ['aliado', 'Aliado']];
+  var STATUSES = [['vivo', 'Vivo'], ['morto', 'Morto'], ['desaparecido', 'Desaparecido'], ['preso', 'Preso']];
+  function validKey(list, v) { return list.some(function (o) { return o[0] === v; }); }
+  function labelOf(list, v) { for (var i = 0; i < list.length; i++) if (list[i][0] === v) return list[i][1]; return v; }
+
+  var QUICK = {
+    first: ['Alaric', 'Brenna', 'Caius', 'Darya', 'Edric', 'Fenna', 'Garrik', 'Helka', 'Ivo', 'Jorah', 'Kessa', 'Lucan', 'Mira', 'Nestor', 'Orla', 'Pell', 'Quilla', 'Rurik', 'Sabine', 'Tobias', 'Ulla', 'Varek', 'Wren', 'Ysolde', 'Zoran', 'Ines', 'Matias', 'Lívia', 'Teodoro', 'Celeste'],
+    last: ['Corvalho', 'Pedraforte', 'Vasquez', 'do Brejo', 'Ferrolha', 'Lunares', 'Mão-Cinza', 'Valtiere', 'Sombraluz', 'Quebra-Vento', 'Arrais', 'Duskmoor', 'Salgueiro', 'Ventania', 'Torrino'],
+    speech: [
+      'Fala baixo e devagar, como se cada palavra custasse caro.',
+      'Ri alto de tudo, até do que não tem graça.',
+      'Usa termos formais demais e corrige quem erra.',
+      'Responde perguntas com outras perguntas.',
+      'Gagueja quando mente.',
+      'Fala de si mesmo na terceira pessoa.',
+      'Cheio de gírias do porto e palavrões criativos.',
+      'Sussurra, olhando por cima do ombro o tempo todo.',
+      'Conta histórias longas que nunca chegam ao ponto.',
+      'Seco e direto; frases de três palavras.',
+      'Bajulador, elogia todo mundo de forma exagerada.',
+      'Cita provérbios antigos para tudo.'
+    ],
+    wants: [
+      'Pagar uma dívida antiga antes que os credores o encontrem.',
+      'Descobrir quem traiu sua família.',
+      'Ser promovido, custe o que custar.',
+      'Proteger um irmão mais novo envolvido com a pessoa errada.',
+      'Recuperar um artefato roubado de seu mestre.',
+      'Fugir da cidade sem chamar atenção.',
+      'Provar seu valor diante de quem o desprezou.',
+      'Encontrar um mapa que leva a uma ruína esquecida.',
+      'Vingar a morte de um antigo parceiro.',
+      'Ganhar dinheiro suficiente para se aposentar no campo.',
+      'Esconder um crime que cometeu anos atrás.',
+      'Conquistar a confiança do líder da facção.'
+    ],
+    role: ['Informante', 'Mercador', 'Capitão da guarda', 'Taverneiro', 'Espião', 'Sacerdote', 'Contrabandista', 'Mensageiro', 'Ferreiro', 'Erudito', 'Mercenário', 'Curandeiro']
+  };
+  function pick(list) { return list[pickIndex(list.length)]; }
+
   var TYPE_LABELS = { manual: 'Interferência', conclusao: 'Objetivo concluído', decisao: 'Decisão do mestre' };
 
   /* ===================== UTILITÁRIOS ===================== */
@@ -297,7 +392,23 @@
   }
 
   /* ===================== ESTADO ===================== */
-  function emptyState() { return { version: 1, week: 0, factions: [], chronicle: [], undo: null }; }
+  function emptyState() { return { version: 2, week: 0, factions: [], chronicle: [], npcs: [], undo: null }; }
+
+  function normalizeNpc(n) {
+    if (!n || typeof n !== 'object') throw new Error('NPC inválido.');
+    var name = String(n.name || '').trim();
+    if (!name) throw new Error('Há um NPC sem nome.');
+    function str(v) { return String(v == null ? '' : v); }
+    return {
+      id: String(n.id || uid()),
+      name: name,
+      factionId: str(n.factionId),
+      role: str(n.role), region: str(n.region), wants: str(n.wants), secret: str(n.secret),
+      speech: str(n.speech), notes: str(n.notes),
+      attitude: validKey(ATTITUDES, n.attitude) ? n.attitude : 'neutro',
+      status: validKey(STATUSES, n.status) ? n.status : 'vivo'
+    };
+  }
 
   function normalizeFaction(f) {
     if (!f || typeof f !== 'object') throw new Error('Facção inválida.');
@@ -354,11 +465,21 @@
             before: e.before == null ? null : Number(e.before),
             after: e.after == null ? null : Number(e.after),
             size: e.size == null ? null : Number(e.size),
-            text: String(e.text || '')
+            text: String(e.text || ''),
+            npcIds: Array.isArray(e.npcIds) ? e.npcIds.map(String) : []
           };
         }) : []
       };
     }) : [];
+    // NPCs (backups antigos não têm esta lista: o mundo abre sem NPCs)
+    out.npcs = Array.isArray(s.npcs) ? s.npcs.map(normalizeNpc) : [];
+    var nids = {}, fids = {};
+    out.npcs.forEach(function (n) { if (nids[n.id]) n.id = uid(); nids[n.id] = true; });
+    out.factions.forEach(function (f) { fids[f.id] = true; });
+    out.npcs.forEach(function (n) { if (!fids[n.factionId]) n.factionId = ''; });
+    out.chronicle.forEach(function (w) { w.entries.forEach(function (e) {
+      e.npcIds = e.npcIds.filter(function (id, i, a) { return nids[id] && a.indexOf(id) === i; });
+    }); });
     out.undo = null; // o desfazer da última semana é mantido se vier no arquivo
     if (s.undo && typeof s.undo === 'object' && typeof s.undo.snapshot === 'string') out.undo = { snapshot: s.undo.snapshot, week: Number(s.undo.week) || 0 };
     return out;
@@ -380,6 +501,28 @@
   function commit() { save(); render(); }
 
   function findFaction(id) { for (var i = 0; i < state.factions.length; i++) if (state.factions[i].id === id) return state.factions[i]; return null; }
+  function findNpc(id) { for (var i = 0; i < state.npcs.length; i++) if (state.npcs[i].id === id) return state.npcs[i]; return null; }
+  function npcsOf(factionId) { return state.npcs.filter(function (n) { return n.factionId === factionId; }); }
+  function findEntry(id) {
+    for (var i = 0; i < state.chronicle.length; i++) for (var j = 0; j < state.chronicle[i].entries.length; j++)
+      if (state.chronicle[i].entries[j].id === id) return state.chronicle[i].entries[j];
+    return null;
+  }
+  function npcHistory(npcId) {
+    var out = [];
+    state.chronicle.forEach(function (w) { w.entries.forEach(function (e) { if (e.npcIds && e.npcIds.indexOf(npcId) >= 0) out.push({ week: w, entry: e }); }); });
+    return out.sort(function (a, b) { return b.week.week - a.week.week; });
+  }
+  function deleteFaction(id) {
+    state.factions = state.factions.filter(function (x) { return x.id !== id; });
+    var n = 0;
+    state.npcs.forEach(function (npc) { if (npc.factionId === id) { npc.factionId = ''; n++; } });
+    return n;
+  }
+  function deleteNpc(id) {
+    state.npcs = state.npcs.filter(function (x) { return x.id !== id; });
+    state.chronicle.forEach(function (w) { w.entries.forEach(function (e) { e.npcIds = (e.npcIds || []).filter(function (x) { return x !== id; }); }); });
+  }
   function getWeek(n, create) {
     for (var i = 0; i < state.chronicle.length; i++) if (state.chronicle[i].week === n) return state.chronicle[i];
     if (!create) return null;
@@ -389,7 +532,7 @@
     return w;
   }
   function baseEntry(f, type) {
-    return { id: uid(), type: type, factionId: f.id, name: f.name, color: f.color, roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: f.clockSize, text: '' };
+    return { id: uid(), type: type, factionId: f.id, name: f.name, color: f.color, roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: f.clockSize, text: '', npcIds: [] };
   }
   // Interferências e decisões entram na semana em andamento (a próxima a ser rolada).
   function logPending(entry) { getWeek(state.week + 1, true).entries.push(entry); }
@@ -442,6 +585,10 @@
     state.week = snap.week;
     state.factions = snap.factions;
     state.chronicle = snap.chronicle;
+    // os NPCs não fazem parte do instantâneo: só limpamos marcações de NPCs excluídos depois
+    state.chronicle.forEach(function (w) { w.entries.forEach(function (e) {
+      e.npcIds = (e.npcIds || []).filter(function (id) { return !!findNpc(id); });
+    }); });
     state.undo = null;
     return true;
   }
@@ -520,12 +667,26 @@
         }
       }
     ].map(normalizeFaction);
+    var npcData = [
+      [0, { name: 'Comandante Varra Quebra-Escudo', role: 'Comandante de legião', region: 'Fronteira de Demacia', wants: 'Ser a primeira a hastear o estandarte noxiano numa fortaleza demaciana.', secret: 'Perdeu metade da legião por um erro que culpou um subordinado inocente.', speech: 'Ordens curtas, voz de quem nunca precisou repetir nada.', attitude: 'desconfiado', status: 'vivo', notes: 'Respeita quem demonstra força em combate.' }],
+      [0, { name: 'Tito Ferrolha', role: 'Intendente de suprimentos', region: 'Acampamento noxiano', wants: 'Enriquecer desviando parte dos suprimentos da guerra.', secret: 'Vende rações noxianas a contrabandistas demacianos.', speech: 'Fala rápido, cheio de números e desculpas.', attitude: 'neutro', status: 'vivo', notes: '' }],
+      [1, { name: 'Lady Ysolde Valtiere', role: 'Anfitriã de salões', region: 'Cidade Imortal', wants: 'Garantir uma cadeira para a família no círculo interno da Rosa.', secret: 'É uma maga de sangue que esconde o poder até da própria Rosa.', speech: 'Elogios doces com uma ameaça escondida no final.', attitude: 'amigavel', status: 'vivo', notes: 'Convida o grupo para um baile se eles chamarem atenção.' }],
+      [1, { name: 'Corvo', role: 'Mensageiro e espião', region: 'Catacumbas da Cidade Imortal', wants: 'Comprar a liberdade da irmã, presa como garantia pela Rosa.', secret: 'Já entregou cartas da Rosa a um inquisidor demaciano.', speech: 'Sussurra e nunca termina as frases.', attitude: 'desconfiado', status: 'vivo', notes: '' }],
+      [2, { name: 'Inquisidora Helka Pedraforte', role: 'Caçadora de magos veterana', region: 'Florestas de Demacia', wants: 'Capturar o líder do círculo de magos foragidos.', secret: 'O próprio filho manifestou magia, e ela o esconde num mosteiro.', speech: 'Formal, cita as leis de Demacia de cor.', attitude: 'hostil', status: 'vivo', notes: 'Desconfia de qualquer forasteiro com amuletos.' }],
+      [2, { name: 'Irmão Pell', role: 'Escriba dos Caçadores', region: 'Grande Cidade de Demacia', wants: 'Ser reconhecido como mais do que um copista.', secret: 'Altera registros para salvar crianças acusadas de magia.', speech: 'Gagueja e pede desculpas o tempo todo.', attitude: 'amigavel', status: 'vivo', notes: 'Pode virar aliado se os jogadores protegerem um mago.' }],
+      [3, { name: 'Madame Rurika Mão-Cinza', role: 'Baronesa química', region: 'Zaun, Distrito das Fossas', wants: 'Controlar os elevadores entre Zaun e Piltover.', secret: 'Está morrendo pelos vapores químicos e procura uma cura em Piltover.', speech: 'Rouca, ri entre tosses, chama todos de "querido".', attitude: 'neutro', status: 'vivo', notes: '' }],
+      [3, { name: 'Bix Faísca', role: 'Contrabandista de químicos', region: 'Elevadores de Zaun', wants: 'Juntar dinheiro e fugir para Piltover.', secret: 'É informante dos Executores.', speech: 'Gírias de Zaun e muitos palavrões criativos.', attitude: 'amigavel', status: 'preso', notes: 'Preso numa batida dos Executores na semana passada.' }]
+    ];
+    s.npcs = npcData.map(function (p) { p[1].factionId = s.factions[p[0]].id; return normalizeNpc(p[1]); });
     return s;
   }
 
   /* ===================== RENDERIZAÇÃO ===================== */
   var $ = function (id) { return document.getElementById(id); };
   var editingEntry = null; // id da entrada em edição
+  var taggingEntry = null; // id da entrada com o seletor de NPCs aberto
+  var revealed = {};       // segredos de NPC revelados nesta visita (não é salvo)
+  var npcFilter = { q: '', faction: '', attitude: '', status: '' };
 
   function clockSVG(size, progress, color) {
     var cx = 50, cy = 50, r = 44, parts = [];
@@ -539,6 +700,15 @@
     }
     return '<svg viewBox="0 0 100 100" role="img" aria-label="Relógio ' + progress + ' de ' + size + '">' +
       '<circle cx="50" cy="50" r="47" fill="none" stroke="#3a404d" stroke-width="1.5"/>' + parts.join('') + '</svg>';
+  }
+
+  function npcChips(list, prefix) {
+    if (!list.length) return '';
+    return '<div class="chips">' + (prefix ? '<span class="label" style="align-self:center">' + esc(prefix) + '</span>' : '') + list.map(function (n) {
+      var f = findFaction(n.factionId);
+      return '<button class="chip st-' + esc(n.status) + '" style="--c:' + esc(f ? f.color : '#8a8f99') + '" data-act="npcopen" data-npc="' + n.id + '" title="' +
+        esc(labelOf(STATUSES, n.status) + ' · ' + labelOf(ATTITUDES, n.attitude)) + '">' + esc(n.name) + '</button>';
+    }).join('') + '</div>';
   }
 
   function factionCard(f) {
@@ -572,6 +742,7 @@
         '<div class="info"><div class="label">Objetivo</div><p>' + (f.objective ? esc(f.objective) : '<span class="hint">Sem objetivo</span>') + '</p>' +
         '<div class="str">Força <span class="pips">' + pips + '</span> (' + f.strength + ')</div></div></div>' +
       banner +
+      npcChips(npcsOf(f.id), 'NPCs: ') +
       '<details><summary>Descrição e histórico</summary>' + desc + hist + '</details>' +
       '<div class="actions">' + closedBtns +
         '<button class="small" data-act="edit" data-id="' + f.id + '">Editar</button>' +
@@ -605,10 +776,22 @@
     } else {
       body = '<div class="entry-text">' + esc(e.text) + '</div>';
     }
+    var tagged = (e.npcIds || []).map(findNpc).filter(Boolean);
+    if (taggingEntry === e.id) {
+      body += '<div class="npc-picker"><span class="label">NPCs que participaram</span>' +
+        (state.npcs.length ? '<div class="opts">' + state.npcs.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'pt-BR'); }).map(function (n) {
+          return '<label><input type="checkbox" data-tag-npc="' + n.id + '"' + ((e.npcIds || []).indexOf(n.id) >= 0 ? ' checked' : '') + '>' + esc(n.name) + '</label>';
+        }).join('') + '</div>' : '<p class="hint">Nenhum NPC criado ainda. Crie na aba NPCs.</p>') +
+        '<div class="edit-box"><div class="row"><button class="small primary" data-act="savetags" data-id="' + e.id + '">Salvar</button>' +
+        '<button class="small" data-act="canceltags">Cancelar</button></div></div></div>';
+    } else if (tagged.length) {
+      body += '<div style="margin-top:6px">' + npcChips(tagged, '👥 ') + '</div>';
+    }
     return '<div class="entry" style="--c:' + esc(e.color) + '"><div class="bar"></div><div>' +
       '<div class="entry-top"><span class="fname">' + esc(e.name) + '</span><span class="res ' + esc(tagCls) + '">' + esc(tag) + '</span>' +
       '<span class="meta">' + meta.join(' · ') + '</span>' +
       (editingEntry === e.id ? '' : '<button class="small entry-edit" data-act="editentry" data-id="' + e.id + '" aria-label="Editar texto">✎</button>') +
+      (taggingEntry === e.id ? '' : '<button class="small" data-act="tagentry" data-id="' + e.id + '" title="Marcar NPCs que participaram" aria-label="Marcar NPCs">👥</button>') +
       '</div>' + body + '</div></div>';
   }
 
@@ -637,7 +820,62 @@
     $('btnPass').title = eligibleFactions().length ? 'Rola 1d6 + força para cada facção ativa' : 'Nenhuma facção ativa pode rolar agora';
   }
 
-  function render() { renderHeader(); renderFactions(); renderChronicle(); }
+  function fillSelect(sel, options, value) {
+    sel.innerHTML = options.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+    sel.value = value;
+    if (sel.value !== value) { sel.value = ''; return ''; }
+    return value;
+  }
+  function factionOptions(firstLabel) {
+    return [['', firstLabel]].concat(state.factions.map(function (f) { return [f.id, f.name]; }));
+  }
+
+  function secretHTML(n) {
+    if (!n.secret) return '<div class="secret hidden-secret">Sem segredo.</div>';
+    return revealed[n.id]
+      ? '<div class="secret">' + esc(n.secret) + '</div><button class="small" data-act="npcsecret" data-npc="' + n.id + '">🙈 Ocultar segredo</button>'
+      : '<div class="secret hidden-secret">Segredo oculto.</div><button class="small" data-act="npcsecret" data-npc="' + n.id + '">👁 Revelar segredo</button>';
+  }
+
+  function npcCard(n) {
+    var f = findFaction(n.factionId);
+    var sub = [n.role, n.region].filter(Boolean).map(esc).join(' · ');
+    return '<article class="npc-card' + (n.status === 'morto' ? ' dead' : '') + '" style="--c:' + esc(f ? f.color : '#555') + '" data-act="npcopen" data-npc="' + n.id + '">' +
+      '<div class="card-head"><h3>' + esc(n.name) + '</h3></div>' +
+      '<div class="npc-sub">' + (f ? esc(f.name) : 'Sem facção') + (sub ? ' — ' + sub : '') + '</div>' +
+      '<div class="npc-badges"><span class="badge att-' + esc(n.attitude) + '">' + esc(labelOf(ATTITUDES, n.attitude)) + '</span>' +
+        '<span class="badge st-' + esc(n.status) + '">' + esc(labelOf(STATUSES, n.status)) + '</span></div>' +
+      (n.wants ? '<div><div class="label">Quer</div>' + esc(n.wants) + '</div>' : '') +
+      '</article>';
+  }
+
+  function filteredNpcs() {
+    var q = npcFilter.q.trim().toLocaleLowerCase('pt-BR');
+    return state.npcs.filter(function (n) {
+      if (q && n.name.toLocaleLowerCase('pt-BR').indexOf(q) < 0) return false;
+      if (npcFilter.faction === '__none' ? n.factionId !== '' : (npcFilter.faction && n.factionId !== npcFilter.faction)) return false;
+      if (npcFilter.attitude && n.attitude !== npcFilter.attitude) return false;
+      if (npcFilter.status && n.status !== npcFilter.status) return false;
+      return true;
+    }).sort(function (a, b) { return a.name.localeCompare(b.name, 'pt-BR'); });
+  }
+
+  function renderNpcList() {
+    var list = filteredNpcs();
+    $('npcList').innerHTML = list.length ? list.map(npcCard).join('') :
+      '<div class="empty">' + (state.npcs.length ? 'Nenhum NPC encontrado com esses filtros.' :
+        'Nenhum NPC ainda.<br><br><button class="primary" data-act="npcnew">＋ Novo NPC</button> <button data-act="npcquick">🎲 NPC rápido</button>') + '</div>';
+  }
+
+  function renderNpcs() {
+    npcFilter.faction = fillSelect($('npcFilterFaction'), [['', 'Todas as facções'], ['__none', 'Sem facção']].concat(state.factions.map(function (f) { return [f.id, f.name]; })), npcFilter.faction);
+    npcFilter.attitude = fillSelect($('npcFilterAttitude'), [['', 'Qualquer atitude']].concat(ATTITUDES), npcFilter.attitude);
+    npcFilter.status = fillSelect($('npcFilterStatus'), [['', 'Qualquer status']].concat(STATUSES), npcFilter.status);
+    $('npcCount').textContent = state.npcs.length ? '(' + state.npcs.length + ')' : '';
+    renderNpcList();
+  }
+
+  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); }
 
   /* ===================== RESUMO / CÓPIA ===================== */
   function weekSummary(n) {
@@ -653,6 +891,8 @@
       }
       lines.push(head);
       if (e.text) lines.push('  ' + e.text);
+      var who = (e.npcIds || []).map(findNpc).filter(Boolean).map(function (n) { return n.name; });
+      if (who.length) lines.push('  NPCs: ' + who.join(', '));
     });
     if (w.note) { lines.push(''); lines.push('Notas: ' + w.note); }
     return lines.join('\n');
@@ -799,6 +1039,88 @@
     }, 'Definir objetivo');
   }
 
+  /* ===================== NPCs ===================== */
+  function quickNpc() {
+    return { name: pick(QUICK.first) + ' ' + pick(QUICK.last), role: pick(QUICK.role), speech: pick(QUICK.speech), wants: pick(QUICK.wants) };
+  }
+
+  function npcForm(n, preset) {
+    var isNew = !n;
+    var d = n || {};
+    if (preset) Object.keys(preset).forEach(function (k) { d[k] = preset[k]; });
+    function v(k) { return esc(d[k] || ''); }
+    function opts(list, val) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+    var body =
+      (preset ? '<p class="hint">Nome, cargo, jeito de falar e objetivo foram sorteados. Edite o que quiser antes de salvar. <button type="button" class="small" data-reroll>🎲 Sortear de novo</button></p>' : '') +
+      '<div class="grid2"><label class="field"><span>Nome *</span><input type="text" name="name" maxlength="80" value="' + v('name') + '"></label>' +
+      '<label class="field"><span>Facção</span><select name="factionId">' + opts(factionOptions('Sem facção'), d.factionId || '') + '</select></label></div>' +
+      '<div class="grid2"><label class="field"><span>Cargo</span><input type="text" name="role" maxlength="80" value="' + v('role') + '"></label>' +
+      '<label class="field"><span>Região</span><input type="text" name="region" maxlength="80" value="' + v('region') + '"></label></div>' +
+      '<div class="grid2"><label class="field"><span>Atitude com o grupo</span><select name="attitude">' + opts(ATTITUDES, d.attitude || 'neutro') + '</select></label>' +
+      '<label class="field"><span>Status</span><select name="status">' + opts(STATUSES, d.status || 'vivo') + '</select></label></div>' +
+      '<label class="field"><span>O que quer</span><textarea name="wants" rows="2">' + v('wants') + '</textarea></label>' +
+      '<label class="field"><span>Jeito de falar</span><textarea name="speech" rows="2">' + v('speech') + '</textarea></label>' +
+      '<label class="field"><span>Segredo (fica oculto na ficha até você revelar)</span><textarea name="secret" rows="2">' + v('secret') + '</textarea></label>' +
+      '<label class="field"><span>Anotações</span><textarea name="notes" rows="3">' + v('notes') + '</textarea></label>';
+    var form = openModal(isNew ? (preset ? 'NPC rápido' : 'Novo NPC') : 'Editar NPC', body, function (form) {
+      var fd = new FormData(form);
+      var data = {};
+      ['name', 'factionId', 'role', 'region', 'attitude', 'status', 'wants', 'speech', 'secret', 'notes'].forEach(function (k) { data[k] = String(fd.get(k) || '').trim(); });
+      if (!data.name) return 'Dê um nome ao NPC.';
+      if (isNew) {
+        var created = normalizeNpc(data);
+        state.npcs.push(created);
+        toast('NPC criado: ' + created.name + '.');
+      } else {
+        var target = findNpc(n.id);
+        var norm = normalizeNpc(Object.assign({ id: n.id }, data));
+        Object.keys(norm).forEach(function (k) { target[k] = norm[k]; });
+        toast('NPC atualizado.');
+      }
+      commit();
+    }, isNew ? 'Criar NPC' : 'Salvar');
+    var rr = form.querySelector('[data-reroll]');
+    if (rr) rr.addEventListener('click', function () {
+      var q = quickNpc();
+      ['name', 'role', 'speech', 'wants'].forEach(function (k) { form.elements[k].value = q[k]; });
+    });
+    return form;
+  }
+
+  function npcSheet(id) {
+    var n = findNpc(id);
+    if (!n) return;
+    var f = findFaction(n.factionId);
+    var hist = npcHistory(n.id);
+    function fld(label, val, full) {
+      return '<div' + (full ? ' class="full"' : '') + '><div class="label">' + label + '</div><p>' + (val ? esc(val) : '<span class="hint">—</span>') + '</p></div>';
+    }
+    var body =
+      '<div class="npc-badges"><span class="badge" style="color:' + esc(f ? f.color : 'var(--muted)') + '">' + (f ? esc(f.name) : 'Sem facção') + '</span>' +
+        '<span class="badge att-' + esc(n.attitude) + '">' + esc(labelOf(ATTITUDES, n.attitude)) + '</span>' +
+        '<span class="badge st-' + esc(n.status) + '">' + esc(labelOf(STATUSES, n.status)) + '</span></div>' +
+      '<div class="sheet-grid">' + fld('Cargo', n.role) + fld('Região', n.region) + fld('O que quer', n.wants, true) + fld('Jeito de falar', n.speech, true) +
+        '<div class="full"><div class="label">Segredo</div><div data-secret-box style="display:grid;gap:6px;justify-items:start;margin-top:2px"></div></div>' +
+        fld('Anotações', n.notes, true) + '</div>' +
+      '<div><div class="label">Histórico na crônica (' + hist.length + ')</div>' +
+        (hist.length ? '<ul class="hist">' + hist.map(function (h) {
+          return '<li style="--c:' + esc(h.entry.color) + '"><b>Semana ' + h.week.week + (h.week.rolled ? '' : ' (em andamento)') + '</b> · ' + esc(h.entry.name) + '<br>' + esc(h.entry.text) + '</li>';
+        }).join('') + '</ul>' : '<p class="hint">Ainda não participou de nenhum acontecimento. Marque NPCs na crônica com o botão 👥.</p>') + '</div>';
+    var form = openModal(n.name, body, null, 'Fechar');
+    var box = form.querySelector('[data-secret-box]');
+    function drawSecret() { box.innerHTML = secretHTML(n); }
+    drawSecret();
+    box.addEventListener('click', function (ev) { if (ev.target.closest('[data-act=npcsecret]')) { revealed[n.id] = !revealed[n.id]; drawSecret(); } });
+    var foot = form.querySelector('.modal-foot');
+    foot.insertAdjacentHTML('afterbegin', '<button type="button" class="danger" data-del>Excluir</button><button type="button" data-ed>Editar</button>');
+    foot.style.justifyContent = 'space-between';
+    foot.querySelector('[data-ed]').addEventListener('click', function () { closeModal(); npcForm(n); });
+    foot.querySelector('[data-del]').addEventListener('click', function () {
+      if (!confirm('Excluir o NPC "' + n.name + '"? As marcações dele na crônica também serão removidas.')) return;
+      deleteNpc(n.id); closeModal(); commit(); toast('NPC excluído.');
+    });
+  }
+
   /* ===================== IMPORTAR / EXPORTAR ===================== */
   function exportJSON() {
     var data = JSON.stringify(state, null, 2);
@@ -827,7 +1149,7 @@
         var next = importText(String(reader.result));
         if (state.factions.length && !confirm('Importar substituirá o mundo atual (' + state.factions.length + ' facções, semana ' + state.week + '). Continuar?')) return;
         state = next;
-        editingEntry = null;
+        editingEntry = null; taggingEntry = null;
         commit();
         toast('Mundo importado: ' + state.factions.length + ' facções, semana ' + state.week + '.');
       } catch (e) {
@@ -856,7 +1178,7 @@
   function doPassWeek() {
     var bucket = passWeek();
     if (!bucket) { toast('Nenhuma facção ativa pode rolar agora.'); return; }
-    editingEntry = null;
+    editingEntry = null; taggingEntry = null;
     commit();
     var done = bucket.entries.filter(function (e) { return e.type === 'conclusao'; }).length;
     toast('Semana ' + state.week + ' registrada.' + (done ? ' ★ ' + done + ' objetivo(s) concluído(s)!' : ''));
@@ -868,7 +1190,7 @@
     if (hasChangesAfterUndoPoint()) msg += '\n\nAtenção: interferências e decisões registradas depois dessa semana também serão perdidas.';
     if (!confirm(msg)) return;
     undoWeek();
-    editingEntry = null;
+    editingEntry = null; taggingEntry = null;
     commit();
     toast('Semana desfeita. Agora na semana ' + state.week + '.');
   }
@@ -876,7 +1198,7 @@
   function loadExample() {
     if (state.factions.length && !confirm('Carregar o exemplo substituirá o mundo atual. Continuar?')) return;
     state = exampleState();
-    editingEntry = null;
+    editingEntry = null; taggingEntry = null;
     commit();
     toast('Exemplo de Runeterra carregado.');
   }
@@ -890,7 +1212,11 @@
   $('fileImport').addEventListener('change', function (ev) { handleImportFile(ev.target.files[0]); });
   $('btnReset').addEventListener('click', function () {
     if (!confirm('Apagar todas as facções e a crônica e começar um mundo novo? (Exporte antes se quiser guardar.)')) return;
-    state = emptyState(); editingEntry = null; commit(); toast('Mundo novo criado.');
+    state = emptyState(); editingEntry = null; taggingEntry = null; commit(); toast('Mundo novo criado.');
+  });
+  $('npcSearch').addEventListener('input', function (ev) { npcFilter.q = ev.target.value; renderNpcList(); });
+  [['npcFilterFaction', 'faction'], ['npcFilterAttitude', 'attitude'], ['npcFilterStatus', 'status']].forEach(function (p) {
+    $(p[0]).addEventListener('change', function (ev) { npcFilter[p[1]] = ev.target.value; renderNpcList(); });
   });
   $('tabs').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
 
@@ -903,9 +1229,13 @@
       case 'example': loadExample(); break;
       case 'edit': if (f) factionForm(f); break;
       case 'delete':
-        if (f && confirm('Excluir a facção "' + f.name + '"? As entradas dela na crônica serão mantidas.')) {
-          state.factions = state.factions.filter(function (x) { return x.id !== f.id; });
-          commit(); toast('Facção excluída.');
+        if (f) {
+          var linked = npcsOf(f.id).length;
+          if (confirm('Excluir a facção "' + f.name + '"? As entradas dela na crônica serão mantidas.' +
+            (linked ? '\n\nOs ' + linked + ' NPC(s) dela não serão apagados: ficarão "sem facção".' : ''))) {
+            deleteFaction(f.id);
+            commit(); toast('Facção excluída.' + (linked ? ' ' + linked + ' NPC(s) agora sem facção.' : ''));
+          }
         }
         break;
       case 'plus': if (f) adjustForm(f, 1); break;
@@ -930,11 +1260,24 @@
       case 'editentry': editingEntry = b.dataset.id; renderChronicle();
         var ta = document.querySelector('[data-edit-text="' + b.dataset.id + '"]'); if (ta) ta.focus();
         break;
-      case 'canceledit': editingEntry = null; renderChronicle(); break;
+      case 'canceledit': editingEntry = null; taggingEntry = null; renderChronicle(); break;
+      case 'tagentry': taggingEntry = b.dataset.id; renderChronicle(); break;
+      case 'canceltags': taggingEntry = null; renderChronicle(); break;
+      case 'savetags':
+        var en2 = findEntry(b.dataset.id);
+        if (en2) {
+          en2.npcIds = Array.prototype.filter.call(document.querySelectorAll('[data-tag-npc]'), function (c) { return c.checked; })
+            .map(function (c) { return c.dataset.tagNpc; });
+        }
+        taggingEntry = null; commit(); toast('Participantes atualizados.');
+        break;
+      case 'npcnew': npcForm(null); break;
+      case 'npcquick': npcForm(null, quickNpc()); break;
+      case 'npcopen': npcSheet(b.dataset.npc); break;
       case 'saveentry':
         var ta2 = document.querySelector('[data-edit-text="' + b.dataset.id + '"]');
         state.chronicle.forEach(function (w) { w.entries.forEach(function (en) { if (en.id === b.dataset.id && ta2) en.text = ta2.value.trim(); }); });
-        editingEntry = null; commit(); toast('Texto atualizado.');
+        editingEntry = null; taggingEntry = null; commit(); toast('Texto atualizado.');
         break;
     }
   });
@@ -957,6 +1300,7 @@
     adjust: function (id, n, r) { var d = adjust(findFaction(id), n, r); commit(); return d; },
     importText: importText, weekSummary: weekSummary, exampleState: exampleState,
     getState: function () { return clone(state); },
+    deleteFaction: function (id) { var n = deleteFaction(id); commit(); return n; },
     setState: function (s) { state = normalizeState(s); commit(); }
   };
 })();
