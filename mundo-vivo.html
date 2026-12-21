@@ -69,7 +69,30 @@
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
   .toolbar-secondary { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 8px auto 0; }
 
-  .tabs { display: flex; max-width: 1400px; margin: 8px auto 0; gap: 6px; }
+  .tabs { display: flex; max-width: 1400px; margin: 8px auto 0; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  #colHooks { display: none; grid-column: 1 / -1; }
+  main > .col { min-width: 0; }
+  .col > h2 select { min-width: 0; max-width: 60%; }
+  main.tab-hooks #colHooks { display: block; }
+  main.tab-hooks #colFactions, main.tab-hooks #colChron { display: none; }
+  .hook-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+  .hook-tools select { width: auto; flex: 1 1 200px; min-width: 0; max-width: 100%; }
+  .hooks { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .hook-card { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--c, #555); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .hook-card.suggestion { border-style: dashed; border-left-style: solid; }
+  .hook-card.st-resolvido, .hook-card.st-ignorado { opacity: .65; }
+  .hook-card .event { font-size: 13px; color: var(--muted); background: #12151b; border-radius: 6px; padding: 6px 8px; white-space: pre-wrap; word-break: break-word; }
+  .hook-card p { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .hook-card .hook-main { font-size: 16px; font-weight: 600; }
+  .hook-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+  .hook-st-disponivel { color: var(--ok); border-color: #2f6b3e; }
+  .hook-st-usado { color: var(--info); border-color: #2f4f7a; }
+  .hook-st-resolvido { color: var(--accent); border-color: var(--accent); }
+  .hook-st-ignorado { color: #f08a8a; border-color: #8a3a3a; }
+  .tpl-list { display: grid; gap: 8px; }
+  .tpl-item { background: #12151b; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; display: grid; gap: 4px; }
+  .tpl-item .row { display: flex; gap: 6px; justify-content: flex-end; }
+  .r-gancho { background: rgba(106,165,232,.18); color: #9cc6f5; }
   .tabs .only-mob { display: none; }
   .tabs [data-tab=chron] { display: none; }
   #colNpcs { display: none; grid-column: 1 / -1; }
@@ -273,6 +296,7 @@
     <button data-tab="chron">Crônica</button>
     <button data-tab="npcs">NPCs <span id="npcCount"></span></button>
     <button data-tab="map">Mapa</button>
+    <button data-tab="hooks">Ganchos <span id="hookCount"></span></button>
   </nav>
 </header>
 
@@ -296,6 +320,19 @@
       <button data-act="npcquick">🎲 NPC rápido</button>
     </div>
     <div id="npcList" class="npcs"></div>
+  </section>
+  <section class="col" id="colHooks">
+    <h2><span>Ganchos de sessão</span></h2>
+    <div class="hook-tools">
+      <select id="hookWeek" aria-label="Semana dos acontecimentos"></select>
+      <button class="primary" data-act="hookgen">🎣 Gerar ganchos</button>
+      <button data-act="briefcopy" id="briefCopyHooks">📋 Copiar resumo da semana</button>
+      <button data-act="tplmanage">Meus modelos</button>
+    </div>
+    <div id="hookSuggestions"></div>
+    <h2 class="section-gap"><span>Ganchos guardados</span>
+      <select id="hookFilter" aria-label="Filtrar por status" style="width:auto;text-transform:none;letter-spacing:0"></select></h2>
+    <div id="hookList" class="hooks"></div>
   </section>
   <section class="col" id="colMap">
     <h2><span>Mapa</span></h2>
@@ -390,7 +427,55 @@
   };
   function pick(list) { return list[pickIndex(list.length)]; }
 
-  var TYPE_LABELS = { manual: 'Interferência', conclusao: 'Objetivo concluído', decisao: 'Decisão do mestre', controle: 'Mudança de controle' };
+  var HOOK_KINDS = [['avanco', 'Avanço'], ['reves', 'Revés'], ['nada', 'Sem mudança'], ['conclusao', 'Objetivo concluído']];
+  var HOOK_STATUSES = [['disponivel', 'Disponível'], ['usado', 'Usado'], ['resolvido', 'Resolvido'], ['ignorado', 'Ignorado']];
+  var BRIEF_END = 'Com base nisso, sugira 3 cenas para a próxima sessão, cada uma com gancho, complicação e consequência se os jogadores ignorarem.';
+  // Modelos de gancho: {faccao}, {objetivo}, {npc} e {regiao} são preenchidos na hora.
+  // Sem NPC livre, {npc} vira "um agente de {faccao}"; sem região, {regiao} vira "um vilarejo próximo".
+  var HOOK_TEMPLATES = {
+    avanco: [
+      ['{npc} procura o grupo oferecendo ouro para escoltar um carregamento de {faccao} até {regiao}.', 'O carregamento esconde algo que ajudará {faccao} a cumprir: {objetivo}.', '{faccao} completa a entrega sem obstáculos e ganha ainda mais força.'],
+      ['Rumores em {regiao} dizem que {faccao} recrutou aliados inesperados.', '{npc} é um dos novos aliados e conhece um dos personagens.', 'Os novos aliados consolidam a influência de {faccao} em {regiao}.'],
+      ['Um mensageiro ferido entrega ao grupo uma carta que expõe o próximo passo de {faccao}.', '{npc} está atrás da carta e não vai desistir fácil.', 'Sem ninguém para impedir, {faccao} avança rumo a: {objetivo}.'],
+      ['{faccao} anuncia uma celebração pública em {regiao} para exibir seu sucesso.', 'A celebração é fachada para uma reunião secreta conduzida por {npc}.', 'A população de {regiao} passa a apoiar {faccao} abertamente.'],
+      ['Um rival derrotado por {faccao} pede ajuda ao grupo para se vingar.', '{npc} oferece o dobro para que o grupo recuse o pedido.', 'O rival desaparece, e ninguém mais desafia {faccao}.'],
+      ['Novos postos de controle de {faccao} surgem nas estradas de {regiao}.', '{npc} comanda os postos e cobra pedágio de quem não tem os papéis certos.', 'As rotas de {regiao} passam a depender da permissão de {faccao}.'],
+      ['{npc} convida o grupo para trabalhar para {faccao}, com boa paga.', 'O primeiro serviço é contra alguém que o grupo conhece.', '{faccao} encontra outros mercenários e cresce sem o grupo.'],
+      ['Um estoque de armas e suprimentos de {faccao} é visto chegando a {regiao}.', 'O estoque é vigiado por {npc}, que conhece os rostos do grupo.', 'Bem armada, {faccao} prepara um golpe decisivo para: {objetivo}.']
+    ],
+    reves: [
+      ['{npc} procura o grupo às escondidas pedindo ajuda depois que os planos de {faccao} desandaram.', 'Quem causou o revés está de olho em {npc} e em quem o ajudar.', '{faccao} culpa os forasteiros, e o grupo passa a ser visto como inimigo.'],
+      ['Destroços e feridos em {regiao} revelam que {faccao} sofreu um golpe duro.', 'Uma terceira força, ainda desconhecida, está por trás do ataque.', 'Enfraquecida, {faccao} recorre a métodos desesperados.'],
+      ['{faccao} oferece uma recompensa a quem encontrar o traidor que causou o fracasso.', 'As pistas levam até {npc}, que jura inocência.', '{faccao} pune um inocente, e o medo se espalha por {regiao}.'],
+      ['Um cofre de {faccao} foi saqueado, e o conteúdo está à venda no mercado negro de {regiao}.', '{npc} também quer o conteúdo e tem mais dinheiro que o grupo.', 'O que estava no cofre cai em mãos ainda mais perigosas.'],
+      ['{npc} sugere que agora é a hora de agir contra {faccao}, enquanto ela está fraca.', 'O revés de {faccao} pode ter sido uma armadilha para atrair inimigos.', '{faccao} se recupera e lembra quem ficou contra ela.'],
+      ['Membros de {faccao} desertam e buscam abrigo em {regiao}.', 'Um dos desertores carrega um segredo que {npc} quer enterrar.', 'Os desertores são caçados, e {regiao} paga o preço por tê-los abrigado.'],
+      ['Uma testemunha viu o que realmente aconteceu no fracasso de {faccao}.', '{npc} quer a testemunha calada antes que ela fale com o grupo.', 'A verdade se perde, e {faccao} reescreve a história a seu favor.'],
+      ['{faccao} contrata o grupo para recuperar o que perdeu em {regiao}.', '{npc} sabe que a missão é mais perigosa do que {faccao} admite.', '{faccao} demora a se reerguer e procura um bode expiatório.']
+    ],
+    nada: [
+      ['Uma calmaria estranha toma {regiao}: {faccao} parou de agir em público.', '{npc} está usando o silêncio para preparar algo.', 'Quando {faccao} voltar a agir, será sem aviso.'],
+      ['{npc} quer contratar o grupo para espionar uma reunião de {faccao}.', 'A reunião é uma isca para descobrir quem anda espionando.', '{faccao} segue tramando sem que ninguém saiba o próximo passo.'],
+      ['Os planos de {faccao} empacaram por falta de um item raro escondido em {regiao}.', '{npc} também procura o item, por motivos próprios.', '{faccao} encontra o item por conta própria e retoma o avanço.'],
+      ['Um impasse em {regiao} deixa {faccao} e seus rivais frente a frente.', '{npc} quer que o grupo acenda o pavio de um conflito aberto.', 'O impasse vira uma guerra fria que sufoca o comércio de {regiao}.'],
+      ['{faccao} envia {npc} para negociar uma trégua e pede o grupo como mediador.', 'Os dois lados escondem intenções que tornam a trégua frágil.', 'Sem mediação, as negociações fracassam e a tensão cresce.'],
+      ['Cartazes anônimos em {regiao} acusam {faccao} de crimes antigos.', '{npc} suspeita que o grupo é o autor dos cartazes.', '{faccao} responde com força, e inocentes pagam por isso.'],
+      ['Um velho segredo de {faccao} pode quebrar o impasse, e {npc} sabe onde encontrá-lo.', 'Revelar o segredo atrai a atenção de toda a facção.', 'O segredo continua guardado, e {faccao} mantém o controle da situação.'],
+      ['{faccao} começa a recrutar em silêncio pelas tavernas de {regiao}.', '{npc} recruta justamente entre amigos do grupo.', 'Daqui a algumas semanas, {faccao} terá gente em todo lugar.']
+    ],
+    conclusao: [
+      ['{faccao} concluiu seu objetivo ({objetivo}), e {npc} convoca o grupo para uma audiência.', 'A facção quer saber se o grupo é aliado ou obstáculo para o próximo plano.', '{faccao} decide sozinha o que fazer com quem não se posicionou.'],
+      ['A vitória de {faccao} muda o equilíbrio de poder em {regiao}.', 'Os perdedores querem vingança e veem o grupo como possíveis aliados.', '{faccao} consolida o poder e passa a ditar as regras em {regiao}.'],
+      ['{npc} celebra a conquista de {faccao} e oferece um favor ao grupo.', 'Todo favor de {faccao} cobra um preço mais tarde.', 'O favor vai para outro grupo de aventureiros, agora rivais.'],
+      ['Refugiados fogem de {regiao} depois do triunfo de {faccao}.', 'Entre eles está alguém que {npc} quer capturar a todo custo.', 'Os refugiados são capturados e usados como exemplo.'],
+      ['O documento ou artefato que simboliza a vitória de {faccao} pode ser roubado agora.', '{npc} reforçou a segurança e espera por ladrões.', 'O símbolo da vitória torna {faccao} quase intocável.'],
+      ['Com o objetivo cumprido, {faccao} já mira um alvo maior, e {npc} deixa escapar qual é.', 'O novo alvo é alguém ou algo que o grupo protege.', '{faccao} começa a nova empreitada com vantagem.'],
+      ['Rachaduras surgem em {faccao}: há disputa sobre quem fica com os louros.', '{npc} quer o grupo do seu lado na disputa interna.', 'A facção se une de novo, mais forte e mais desconfiada.'],
+      ['Um cronista quer registrar a vitória de {faccao} e pede ajuda para reunir testemunhos em {regiao}.', 'Os testemunhos revelam que a vitória custou algo que {npc} quer esconder.', 'A versão oficial apaga os crimes cometidos no caminho.']
+    ]
+  };
+
+  var TYPE_LABELS = { manual: 'Interferência', conclusao: 'Objetivo concluído', decisao: 'Decisão do mestre', controle: 'Mudança de controle', gancho: 'Gancho' };
 
   /* ===================== UTILITÁRIOS ===================== */
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -438,7 +523,25 @@
   }
 
   /* ===================== ESTADO ===================== */
-  function emptyState() { return { version: 3, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], undo: null }; }
+  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], undo: null }; }
+
+  function normalizeTemplate(t) {
+    if (!t || typeof t !== 'object') throw new Error('Modelo de gancho inválido.');
+    var hook = String(t.hook || '').trim();
+    if (!hook) throw new Error('Há um modelo de gancho sem texto.');
+    return { id: String(t.id || uid()), kind: validKey(HOOK_KINDS, t.kind) ? t.kind : 'avanco', hook: hook,
+      complication: String(t.complication || ''), consequence: String(t.consequence || '') };
+  }
+  function normalizeHook(h) {
+    if (!h || typeof h !== 'object') throw new Error('Gancho inválido.');
+    var hook = String(h.hook || '').trim();
+    if (!hook) throw new Error('Há um gancho sem texto.');
+    return { id: String(h.id || uid()), week: Math.max(0, Math.round(Number(h.week) || 0)),
+      kind: validKey(HOOK_KINDS, h.kind) ? h.kind : 'avanco',
+      event: String(h.event || ''), hook: hook, complication: String(h.complication || ''), consequence: String(h.consequence || ''),
+      factionId: String(h.factionId || ''), npcId: String(h.npcId || ''), regionId: String(h.regionId || ''),
+      status: validKey(HOOK_STATUSES, h.status) ? h.status : 'disponivel' };
+  }
 
   function normalizeMap(m) {
     if (!m || typeof m !== 'object') throw new Error('Mapa inválido.');
@@ -574,6 +677,21 @@
     out.chronicle.forEach(function (w) { w.entries.forEach(function (e) {
       e.npcIds = e.npcIds.filter(function (id, i, a) { return nids[id] && a.indexOf(id) === i; });
     }); });
+    // Ganchos e modelos (backups antigos não têm: o mundo abre sem eles)
+    out.hookTemplates = Array.isArray(s.hookTemplates) ? s.hookTemplates.map(normalizeTemplate) : [];
+    var hnpc = {}, hreg = {}, hfac = {}, hids = {}, tids = {};
+    out.hookTemplates.forEach(function (t) { if (tids[t.id]) t.id = uid(); tids[t.id] = true; });
+    out.npcs.forEach(function (n) { hnpc[n.id] = true; });
+    out.regions.forEach(function (r) { hreg[r.id] = true; });
+    out.factions.forEach(function (f) { hfac[f.id] = true; });
+    out.hooks = Array.isArray(s.hooks) ? s.hooks.map(normalizeHook) : [];
+    out.hooks.forEach(function (h) {
+      if (hids[h.id]) h.id = uid();
+      hids[h.id] = true;
+      if (!hfac[h.factionId]) h.factionId = '';
+      if (!hnpc[h.npcId]) h.npcId = '';
+      if (!hreg[h.regionId]) h.regionId = '';
+    });
     out.undo = null; // o desfazer da última semana é mantido se vier no arquivo
     if (s.undo && typeof s.undo === 'object' && typeof s.undo.snapshot === 'string') out.undo = { snapshot: s.undo.snapshot, week: Number(s.undo.week) || 0 };
     return out;
@@ -615,10 +733,12 @@
     state.factions = state.factions.filter(function (x) { return x.id !== id; });
     var n = 0;
     state.npcs.forEach(function (npc) { if (npc.factionId === id) { npc.factionId = ''; n++; } });
+    state.hooks.forEach(function (h) { if (h.factionId === id) h.factionId = ''; });
     return n;
   }
   function deleteNpc(id) {
     state.npcs = state.npcs.filter(function (x) { return x.id !== id; });
+    state.hooks.forEach(function (h) { if (h.npcId === id) h.npcId = ''; });
     state.chronicle.forEach(function (w) { w.entries.forEach(function (e) { e.npcIds = (e.npcIds || []).filter(function (x) { return x !== id; }); }); });
   }
   function getWeek(n, create) {
@@ -706,14 +826,14 @@
   }
 
   /* ===================== INTERFERÊNCIA ===================== */
-  function adjust(f, amount, reason) {
+  function adjust(f, amount, reason, label) {
     var before = f.progress;
     f.progress = clamp(before + amount, 0, f.clockSize);
     var delta = f.progress - before;
     var e = baseEntry(f, 'manual');
     e.delta = delta; e.before = before; e.after = f.progress;
     var sign = delta > 0 ? '+' + delta : String(delta);
-    e.text = 'Interferência dos jogadores (' + sign + ' segmento' + (Math.abs(delta) === 1 ? '' : 's') + ')' +
+    e.text = (label || 'Interferência dos jogadores') + ' (' + sign + ' segmento' + (Math.abs(delta) === 1 ? '' : 's') + ')' +
       (reason ? ': ' + reason : '.') + (delta !== amount ? ' [limitado pelo relógio]' : '');
     logPending(e);
 
@@ -924,7 +1044,7 @@
       var title = 'Semana ' + w.week + (pending ? ' <span class="date">(em andamento)</span>' : (w.date ? ' <span class="date">' + fmtDate(w.date) + '</span>' : ''));
       return '<article class="week' + (pending ? ' pending' : '') + '" data-week="' + w.week + '">' +
         '<div class="week-head"><h3>' + title + '</h3>' +
-        '<button class="small" data-act="copyweek" data-week="' + w.week + '">Copiar resumo</button></div>' +
+        '<button class="small" data-act="briefcopy" data-week="' + w.week + '">📋 Copiar resumo da semana</button></div>' +
         w.entries.map(entryHTML).join('') +
         '<div class="week-note"><textarea placeholder="Notas do mestre sobre esta semana…" data-note="' + w.week + '">' + esc(w.note) + '</textarea></div>' +
         '</article>';
@@ -993,7 +1113,7 @@
     renderNpcList();
   }
 
-  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); }
+  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); }
 
   /* ===================== RESUMO / CÓPIA ===================== */
   function weekSummary(n) {
@@ -1275,6 +1395,7 @@
   function deleteRegion(id) {
     state.regions = state.regions.filter(function (r) { return r.id !== id; });
     state.npcs.forEach(function (n) { if (n.regionId === id) n.regionId = ''; });
+    state.hooks.forEach(function (h) { if (h.regionId === id) h.regionId = ''; });
   }
 
   function regionChips(list) {
@@ -1484,7 +1605,7 @@
   var addMode = false;       // "Adicionar marcador"
   var placingRegionId = null; // região esperando um clique no mapa
   function currentMap() { return findMap(currentMapId) || state.maps[0] || null; }
-  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; }
+  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; }
 
   function pickImageFile() {
     return new Promise(function (res) {
@@ -1759,6 +1880,385 @@
     }, 'Confirmar');
   }
 
+  /* ===================== GANCHOS DE SESSÃO ===================== */
+  var suggestions = [];     // sugestões ainda não guardadas (não vão para o salvamento)
+  var hookWeekSel = null;   // semana escolhida na aba Ganchos
+  var hookFilter = '';
+  function findHook(id) { for (var i = 0; i < state.hooks.length; i++) if (state.hooks[i].id === id) return state.hooks[i]; return null; }
+  function isFree(n) { return n && n.status === 'vivo'; } // mortos, presos e desaparecidos não agem livremente
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = pickIndex(i + 1); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+  function entryKind(e) {
+    if (e.type === 'conclusao') return 'conclusao';
+    if (e.type === 'roll') return e.result === 'reves' ? 'reves' : e.result === 'nada' ? 'nada' : 'avanco';
+    if (e.type === 'manual' || e.type === 'gancho') return e.delta > 0 ? 'avanco' : e.delta < 0 ? 'reves' : 'nada';
+    if (e.type === 'controle') return e.factionId ? 'avanco' : 'reves';
+    return null; // decisões do mestre não viram gancho
+  }
+  function entryLabel(e) {
+    return e.type === 'roll' ? (RESULTS[e.result] || {}).label || e.result : (TYPE_LABELS[e.type] || e.type);
+  }
+  function hookEvents(n) {
+    var w = getWeek(n, false);
+    if (!w) return [];
+    return w.entries.filter(function (e) { return entryKind(e) && findFaction(e.factionId); }).map(function (e) {
+      return { entry: e, kind: entryKind(e), faction: findFaction(e.factionId),
+        text: 'Semana ' + w.week + ' — ' + e.name + ' (' + entryLabel(e) + '): ' + e.text };
+    });
+  }
+  function templatePool(kind) {
+    var own = state.hookTemplates.filter(function (t) { return t.kind === kind; })
+      .map(function (t) { return { key: 'u:' + t.id, hook: t.hook, complication: t.complication, consequence: t.consequence }; });
+    return HOOK_TEMPLATES[kind].map(function (t, i) { return { key: kind + ':' + i, hook: t[0], complication: t[1], consequence: t[2] }; }).concat(own);
+  }
+  function pickNpc(ev, exclude) {
+    var f = ev.faction, tagged = (ev.entry.npcIds || []).map(findNpc).filter(isFree);
+    var own = state.npcs.filter(function (n) { return n.factionId === f.id && isFree(n); });
+    var lists = [tagged, own];
+    for (var i = 0; i < lists.length; i++) {
+      var fresh = lists[i].filter(function (n) { return exclude.indexOf(n.id) < 0; });
+      if (fresh.length) return pick(fresh);
+      if (lists[i].length) return pick(lists[i]);
+    }
+    return null;
+  }
+  function pickRegion(ev, npc) {
+    var r = ev.entry.regionId ? findRegion(ev.entry.regionId) : null;
+    if (r) return r;
+    if (npc && npc.regionId && findRegion(npc.regionId)) return findRegion(npc.regionId);
+    var ctrl = regionsOf(ev.faction.id);
+    if (ctrl.length) return pick(ctrl);
+    return state.regions.length ? pick(state.regions) : null;
+  }
+  function fillHook(text, f, npc, region) {
+    var out = String(text || '')
+      .replace(/\{npc\}/gi, npc ? npc.name : 'um agente de {faccao}')
+      .replace(/\{regiao\}/gi, region ? region.name : 'um vilarejo próximo')
+      .replace(/\{faccao\}/gi, f.name)
+      .replace(/\{objetivo\}/gi, f.objective || 'seu objetivo');
+    return out.charAt(0).toUpperCase() + out.slice(1);
+  }
+  function buildSuggestion(ev, tpl, usedNpcs) {
+    var npc = pickNpc(ev, usedNpcs || []), region = pickRegion(ev, npc), f = ev.faction;
+    return { week: ev.entry ? hookWeekSel : 0, kind: ev.kind, tplKey: tpl.key, entryId: ev.entry.id, event: ev.text,
+      hook: fillHook(tpl.hook, f, npc, region), complication: fillHook(tpl.complication, f, npc, region),
+      consequence: fillHook(tpl.consequence, f, npc, region),
+      factionId: f.id, npcId: npc ? npc.id : '', regionId: region ? region.id : '' };
+  }
+  // Escolhe 3 acontecimentos (concluídos primeiro, depois avanços e revezes) e um modelo diferente para cada.
+  function generateHooks(n) {
+    hookWeekSel = n;
+    var events = hookEvents(n);
+    if (!events.length) { suggestions = []; renderHookSuggestions(); toast('Essa semana não tem acontecimentos de facções para virar gancho.'); return; }
+    var prio = { conclusao: 0, avanco: 1, reves: 1, nada: 2 };
+    var ordered = shuffle(events).sort(function (a, b) { return prio[a.kind] - prio[b.kind]; });
+    var chosen = [];
+    for (var i = 0; chosen.length < 3 && i < ordered.length; i++) {
+      if (!chosen.some(function (c) { return c.faction.id === ordered[i].faction.id; })) chosen.push(ordered[i]);
+    }
+    for (i = 0; chosen.length < 3; i++) chosen.push(ordered[i % ordered.length]);
+    var used = [], usedNpcs = [];
+    suggestions = chosen.map(function (ev) {
+      var pool = templatePool(ev.kind).filter(function (t) { return used.indexOf(t.key) < 0; });
+      var tpl = pick(pool);
+      used.push(tpl.key);
+      var sg = buildSuggestion(ev, tpl, usedNpcs);
+      if (sg.npcId) usedNpcs.push(sg.npcId);
+      sg.week = n;
+      return sg;
+    });
+    renderHookSuggestions();
+    toast('3 ganchos gerados a partir da semana ' + n + '.');
+  }
+  function rerollSuggestion(i) {
+    var sg = suggestions[i];
+    if (!sg) return;
+    var w = getWeek(sg.week, false), entry = null;
+    if (w) w.entries.forEach(function (e) { if (e.id === sg.entryId) entry = e; });
+    var ev = entry && findFaction(entry.factionId) ? hookEvents(sg.week).filter(function (x) { return x.entry.id === entry.id; })[0] : null;
+    if (!ev) { toast('O acontecimento desse gancho não existe mais.'); return; }
+    var taken = suggestions.map(function (x) { return x.tplKey; });
+    var pool = templatePool(ev.kind).filter(function (t) { return taken.indexOf(t.key) < 0; });
+    if (!pool.length) { toast('Não há outro modelo disponível para esse tipo de acontecimento.'); return; }
+    var others = suggestions.filter(function (x, j) { return j !== i && x.npcId; }).map(function (x) { return x.npcId; });
+    var next = buildSuggestion(ev, pick(pool), others);
+    next.week = sg.week;
+    suggestions[i] = next;
+    renderHookSuggestions();
+  }
+  function saveSuggestion(i) {
+    var sg = suggestions[i];
+    if (!sg) return;
+    state.hooks.push(normalizeHook(Object.assign({}, sg, { status: 'disponivel' })));
+    suggestions.splice(i, 1);
+    commit();
+    toast('Gancho guardado como disponível.');
+  }
+
+  function hookFields(d) {
+    function opts(list, val) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+    var npcOpts = [['', 'Nenhum NPC']].concat(state.npcs.slice().sort(byName).map(function (n) {
+      return [n.id, n.name + (isFree(n) ? '' : ' (' + labelOf(STATUSES, n.status).toLowerCase() + ')')];
+    }));
+    var regOpts = [['', 'Nenhuma região']].concat(state.regions.slice().sort(byName).map(function (r) { return [r.id, r.name]; }));
+    return '<label class="field"><span>Acontecimento</span><textarea name="event" rows="2">' + esc(d.event || '') + '</textarea></label>' +
+      '<label class="field"><span>Gancho *</span><textarea name="hook" rows="3">' + esc(d.hook || '') + '</textarea></label>' +
+      '<label class="field"><span>Complicação</span><textarea name="complication" rows="2">' + esc(d.complication || '') + '</textarea></label>' +
+      '<label class="field"><span>Consequência se ignorarem</span><textarea name="consequence" rows="2">' + esc(d.consequence || '') + '</textarea></label>' +
+      '<div class="grid3"><label class="field"><span>Facção</span><select name="factionId">' + opts(factionOptions('Nenhuma facção'), d.factionId || '') + '</select></label>' +
+      (state.npcs.length ? '<label class="field"><span>NPC</span><select name="npcId">' + opts(npcOpts, d.npcId || '') + '</select></label>' : '') +
+      (state.regions.length ? '<label class="field"><span>Região</span><select name="regionId">' + opts(regOpts, d.regionId || '') + '</select></label>' : '') + '</div>';
+  }
+  function readHookFields(form) {
+    var el = form.elements, out = {};
+    ['event', 'hook', 'complication', 'consequence'].forEach(function (k) { out[k] = el[k].value.trim(); });
+    out.factionId = el['factionId'].value;
+    out.npcId = el['npcId'] ? el['npcId'].value : '';
+    out.regionId = el['regionId'] ? el['regionId'].value : '';
+    return out;
+  }
+  function editSuggestion(i) {
+    var sg = suggestions[i];
+    if (!sg) return;
+    openModal('Editar sugestão', hookFields(sg), function (form) {
+      var data = readHookFields(form);
+      if (!data.hook) return 'O gancho não pode ficar vazio.';
+      Object.keys(data).forEach(function (k) { sg[k] = data[k]; });
+      renderHookSuggestions();
+    }, 'Salvar sugestão');
+  }
+  function hookForm(h) {
+    if (!h) return;
+    var body = hookFields(h) + '<label class="field"><span>Status</span><select name="status">' +
+      HOOK_STATUSES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === h.status ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>';
+    openModal('Editar gancho', body, function (form) {
+      var data = readHookFields(form);
+      if (!data.hook) return 'O gancho não pode ficar vazio.';
+      var status = form.elements['status'].value;
+      Object.keys(data).forEach(function (k) { h[k] = data[k]; });
+      commit();
+      toast('Gancho atualizado.');
+      if (status !== h.status) setTimeout(function () { setHookStatus(h, status); }, 0);
+    }, 'Salvar');
+  }
+
+  // Resolvido: sugere -1 no relógio da facção. Ignorado: sugere +1. Só aplica com confirmação.
+  function setHookStatus(h, status) {
+    if (!h || !validKey(HOOK_STATUSES, status) || h.status === status) return;
+    h.status = status;
+    commit();
+    var f = findFaction(h.factionId);
+    var delta = status === 'resolvido' ? -1 : status === 'ignorado' ? 1 : 0;
+    if (!delta) { toast('Gancho marcado como ' + labelOf(HOOK_STATUSES, status).toLowerCase() + '.'); return; }
+    if (!f || f.status === 'encerrada') { toast('Gancho marcado como ' + labelOf(HOOK_STATUSES, status).toLowerCase() + ' (sem facção ativa para ajustar).'); return; }
+    var after = clamp(f.progress + delta, 0, f.clockSize);
+    openModal('Ajustar o relógio de ' + f.name + '?',
+      '<p style="margin:0">O gancho foi <b>' + (status === 'resolvido' ? 'resolvido pelos jogadores' : 'ignorado pelos jogadores') + '</b>:</p>' +
+      '<p class="hint" style="font-size:14px">' + esc(h.hook) + '</p>' +
+      '<p style="margin:0">Sugestão: <b>' + (delta > 0 ? '+1' : '−1') + ' segmento</b> no relógio de ' + esc(f.name) +
+        ' (' + f.progress + '/' + f.clockSize + ' → ' + after + '/' + f.clockSize + ').</p>' +
+      '<p class="hint">O ajuste entra na crônica da semana em andamento. Cancele para mudar só o status.</p>',
+      function () {
+        var label = status === 'resolvido' ? 'Gancho resolvido pelos jogadores' : 'Gancho ignorado pelos jogadores';
+        var d = adjust(f, delta, h.hook, label);
+        var logged = getWeek(state.week + 1, false);
+        if (logged) { var last = logged.entries.filter(function (e) { return e.type === 'manual' && e.factionId === f.id; }).pop(); if (last) { last.type = 'gancho'; if (h.npcId) last.npcIds = [h.npcId]; } }
+        commit();
+        toast(d === 0 ? 'O relógio já estava no limite; registrado na crônica.' : 'Relógio de ' + f.name + ': ' + f.progress + '/' + f.clockSize + '.');
+      }, 'Aplicar ajuste');
+  }
+
+  function hookCardHTML(h, i) {
+    var f = findFaction(h.factionId), n = h.npcId ? findNpc(h.npcId) : null, r = h.regionId ? findRegion(h.regionId) : null;
+    var isSug = i != null;
+    var meta = '<div class="hook-meta">' +
+      '<span class="badge" style="color:' + esc(f ? f.color : 'var(--muted)') + '">' + (f ? esc(f.name) : 'Sem facção') + '</span>' +
+      (n ? '<button type="button" class="chip st-' + esc(n.status) + '" data-act="npcopen" data-npc="' + n.id + '">👤 ' + esc(n.name) + '</button>' : '') +
+      (r ? '<button type="button" class="chip" style="--c:' + esc(regionColor(r)) + '" data-act="regionopen" data-region="' + r.id + '">📍 ' + esc(r.name) + '</button>' : '') +
+      '<span class="badge">' + esc(labelOf(HOOK_KINDS, h.kind)) + '</span>' +
+      (isSug ? '' : '<span class="badge hook-st-' + esc(h.status) + '">' + esc(labelOf(HOOK_STATUSES, h.status)) + '</span>') + '</div>';
+    var actions = isSug
+      ? '<div class="actions"><button class="small primary grow" data-act="sugsave" data-i="' + i + '">Guardar</button>' +
+        '<button class="small" data-act="sugedit" data-i="' + i + '">Editar</button>' +
+        '<button class="small" data-act="sugreroll" data-i="' + i + '">🎲 Sortear outro</button>' +
+        '<button class="small danger" data-act="sugdrop" data-i="' + i + '">Descartar</button></div>'
+      : '<div class="actions"><select data-hook-status="' + h.id + '" aria-label="Status do gancho" style="flex:1;min-width:130px">' +
+          HOOK_STATUSES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === h.status ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+        '<button class="small" data-act="hookedit" data-id="' + h.id + '">Editar</button>' +
+        '<button class="small danger" data-act="hookdel" data-id="' + h.id + '">Excluir</button></div>';
+    return '<article class="hook-card' + (isSug ? ' suggestion' : ' st-' + esc(h.status)) + '" style="--c:' + esc(f ? f.color : '#555') + '"' +
+      (isSug ? ' data-sug="' + i + '"' : ' data-hook="' + h.id + '"') + '>' +
+      (h.event ? '<div class="event">' + esc(h.event) + '</div>' : '') +
+      '<div><div class="label">Gancho</div><p class="hook-main">' + esc(h.hook) + '</p></div>' +
+      (h.complication ? '<div><div class="label">Complicação</div><p>' + esc(h.complication) + '</p></div>' : '') +
+      (h.consequence ? '<div><div class="label">Se ignorarem</div><p>' + esc(h.consequence) + '</p></div>' : '') +
+      meta + actions + '</article>';
+  }
+
+  function hookWeeks() {
+    return state.chronicle.filter(function (w) { return w.entries.length; }).map(function (w) { return w.week; }).sort(function (a, b) { return b - a; });
+  }
+  function renderHookSuggestions() {
+    var box = $('hookSuggestions');
+    if (!suggestions.length) {
+      box.innerHTML = hookWeeks().length
+        ? '<p class="hint" style="margin-bottom:6px">Escolha a semana e clique em <b>🎣 Gerar ganchos</b> para receber 3 sugestões a partir dos acontecimentos dela.</p>'
+        : '<div class="empty">Ainda não há acontecimentos na crônica. Passe uma semana para gerar ganchos.</div>';
+      return;
+    }
+    box.innerHTML = '<div class="label" style="margin-bottom:6px">Sugestões da semana ' + suggestions[0].week + '</div><div class="hooks">' +
+      suggestions.map(function (sg, i) { return hookCardHTML(sg, i); }).join('') + '</div>';
+  }
+  function renderHookList() {
+    var list = state.hooks.filter(function (h) { return !hookFilter || h.status === hookFilter; }).slice().reverse();
+    $('hookList').innerHTML = list.length ? list.map(function (h) { return hookCardHTML(h, null); }).join('')
+      : '<div class="empty">' + (state.hooks.length ? 'Nenhum gancho com esse status.' : 'Nenhum gancho guardado ainda.') + '</div>';
+  }
+  function renderHooksTab() {
+    var weeks = hookWeeks();
+    var sel = $('hookWeek');
+    if (hookWeekSel == null || weeks.indexOf(hookWeekSel) < 0) {
+      var rolled = state.chronicle.filter(function (w) { return w.rolled && w.entries.length; }).map(function (w) { return w.week; });
+      hookWeekSel = rolled.length ? Math.max.apply(null, rolled) : (weeks[0] != null ? weeks[0] : null);
+    }
+    sel.innerHTML = weeks.length ? weeks.map(function (n) {
+      var w = getWeek(n, false);
+      return '<option value="' + n + '"' + (n === hookWeekSel ? ' selected' : '') + '>Semana ' + n + (w.rolled ? '' : ' (em andamento)') + ' — ' + w.entries.length + ' acontecimento(s)</option>';
+    }).join('') : '<option value="">Nenhuma semana</option>';
+    sel.disabled = !weeks.length;
+    document.querySelector('[data-act=hookgen]').disabled = !weeks.length;
+    $('briefCopyHooks').disabled = !weeks.length;
+    var avail = state.hooks.filter(function (h) { return h.status === 'disponivel'; }).length;
+    $('hookCount').textContent = avail ? '(' + avail + ')' : '';
+    var fsel = $('hookFilter');
+    fsel.innerHTML = [['', 'Todos os status']].concat(HOOK_STATUSES).map(function (o) {
+      var c = o[0] ? state.hooks.filter(function (h) { return h.status === o[0]; }).length : state.hooks.length;
+      return '<option value="' + o[0] + '"' + (o[0] === hookFilter ? ' selected' : '') + '>' + o[1] + ' (' + c + ')</option>';
+    }).join('');
+    renderHookSuggestions();
+    renderHookList();
+  }
+
+  /* ----- modelos próprios ----- */
+  function templatesModal() {
+    var groups = HOOK_KINDS.map(function (k) {
+      var own = state.hookTemplates.filter(function (t) { return t.kind === k[0]; });
+      return '<div><div class="label">' + esc(k[1]) + ' — ' + HOOK_TEMPLATES[k[0]].length + ' modelos prontos + ' + own.length + ' seus</div>' +
+        (own.length ? '<div class="tpl-list" style="margin-top:6px">' + own.map(function (t) {
+          return '<div class="tpl-item"><div><b>Gancho:</b> ' + esc(t.hook) + '</div>' +
+            (t.complication ? '<div><b>Complicação:</b> ' + esc(t.complication) + '</div>' : '') +
+            (t.consequence ? '<div><b>Se ignorarem:</b> ' + esc(t.consequence) + '</div>' : '') +
+            '<div class="row"><button type="button" class="small" data-tpl-edit="' + t.id + '">Editar</button>' +
+            '<button type="button" class="small danger" data-tpl-del="' + t.id + '">Excluir</button></div></div>';
+        }).join('') + '</div>' : '') + '</div>';
+    }).join('');
+    var form = openModal('Meus modelos de gancho', '<p class="hint" style="font-size:13px">Lacunas: {faccao}, {objetivo}, {npc} e {regiao}. ' +
+      'Sem NPC livre, {npc} vira "um agente de…"; sem região, {regiao} vira "um vilarejo próximo".</p>' + groups +
+      '<button type="button" class="primary" data-tpl-new>＋ Novo modelo</button>', null, 'Fechar');
+    form.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (t.closest('[data-tpl-new]')) { closeModal(); templateForm(null); }
+      else if (t.closest('[data-tpl-edit]')) { var id = t.closest('[data-tpl-edit]').dataset.tplEdit; closeModal(); templateForm(state.hookTemplates.filter(function (x) { return x.id === id; })[0]); }
+      else if (t.closest('[data-tpl-del]')) {
+        var did = t.closest('[data-tpl-del]').dataset.tplDel;
+        if (confirm('Excluir este modelo? Ganchos já guardados não mudam.')) {
+          state.hookTemplates = state.hookTemplates.filter(function (x) { return x.id !== did; });
+          save(); closeModal(); templatesModal(); toast('Modelo excluído.');
+        }
+      }
+    });
+  }
+  function templateForm(t) {
+    var isNew = !t, d = t || { kind: 'avanco' };
+    var body = '<label class="field"><span>Tipo de acontecimento</span><select name="kind">' +
+      HOOK_KINDS.map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === d.kind ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="field"><span>Gancho *</span><textarea name="hook" rows="3" placeholder="Ex.: {npc} procura o grupo em {regiao} com uma proposta de {faccao}.">' + esc(d.hook || '') + '</textarea></label>' +
+      '<label class="field"><span>Complicação</span><textarea name="complication" rows="2">' + esc(d.complication || '') + '</textarea></label>' +
+      '<label class="field"><span>Consequência se ignorarem</span><textarea name="consequence" rows="2">' + esc(d.consequence || '') + '</textarea></label>' +
+      '<p class="hint">Lacunas: {faccao}, {objetivo}, {npc}, {regiao}.</p>';
+    openModal(isNew ? 'Novo modelo de gancho' : 'Editar modelo', body, function (form) {
+      var el = form.elements;
+      var data = { kind: el['kind'].value, hook: el['hook'].value.trim(), complication: el['complication'].value.trim(), consequence: el['consequence'].value.trim() };
+      if (!data.hook) return 'Escreva o texto do gancho.';
+      if (isNew) state.hookTemplates.push(normalizeTemplate(data));
+      else { var nt = normalizeTemplate(Object.assign({ id: t.id }, data)); Object.keys(nt).forEach(function (k) { t[k] = nt[k]; }); }
+      save();
+      toast(isNew ? 'Modelo criado.' : 'Modelo atualizado.');
+      setTimeout(templatesModal, 0);
+    }, isNew ? 'Criar modelo' : 'Salvar');
+  }
+
+  /* ----- resumo completo da semana (para colar numa IA ou nas suas notas) ----- */
+  function weekBrief(n) {
+    var w = getWeek(n, false);
+    var L = ['MUNDO VIVO — RESUMO DA SEMANA ' + n + (w && !w.rolled ? ' (em andamento)' : ''), ''];
+    var facIds = {}, npcIds = {}, regIds = {};
+    L.push('ACONTECIMENTOS');
+    if (w && w.entries.length) w.entries.forEach(function (e) {
+      var extra = e.type === 'roll' ? ' (1d6 ' + e.roll + ' + ' + e.bonus + ' = ' + e.total + ')' : '';
+      L.push('- ' + e.name + ' — ' + entryLabel(e) + extra + ': ' + e.text);
+      if (findFaction(e.factionId)) facIds[e.factionId] = true;
+      (e.npcIds || []).forEach(function (id) { if (findNpc(id)) npcIds[id] = true; });
+      if (e.regionId && findRegion(e.regionId)) regIds[e.regionId] = true;
+    });
+    else L.push('- Nenhum acontecimento registrado.');
+    if (w && w.note) L.push('Notas do mestre: ' + w.note);
+
+    var avail = state.hooks.filter(function (h) { return h.status === 'disponivel'; });
+    avail.forEach(function (h) {
+      if (findFaction(h.factionId)) facIds[h.factionId] = true;
+      if (h.npcId && findNpc(h.npcId)) npcIds[h.npcId] = true;
+      if (h.regionId && findRegion(h.regionId)) regIds[h.regionId] = true;
+    });
+    Object.keys(npcIds).forEach(function (id) { var nn = findNpc(id); if (nn.regionId && findRegion(nn.regionId)) regIds[nn.regionId] = true; });
+
+    L.push('', 'FACÇÕES');
+    var facs = state.factions.filter(function (f) { return facIds[f.id] || f.status !== 'encerrada'; });
+    if (facs.length) facs.forEach(function (f) {
+      var st = f.pendingCompletion ? 'objetivo concluído, aguardando novo' : f.status;
+      L.push('- ' + f.name + ' (força ' + f.strength + ', ' + st + '): objetivo "' + (f.objective || 'sem objetivo') + '", relógio ' + f.progress + '/' + f.clockSize +
+        (facIds[f.id] ? ' [envolvida nesta semana]' : ''));
+    });
+    else L.push('- Nenhuma facção.');
+
+    var npcs = state.npcs.filter(function (x) { return npcIds[x.id]; }).sort(byName);
+    if (npcs.length) {
+      L.push('', 'NPCS ENVOLVIDOS');
+      npcs.forEach(function (x) {
+        var f = findFaction(x.factionId), parts = [];
+        parts.push(f ? f.name : 'sem facção');
+        if (x.role) parts.push(x.role);
+        if (regionName(x.regionId)) parts.push(regionName(x.regionId));
+        parts.push(labelOf(STATUSES, x.status).toLowerCase(), labelOf(ATTITUDES, x.attitude).toLowerCase() + ' com o grupo');
+        L.push('- ' + x.name + ' (' + parts.join(', ') + ')');
+        if (x.wants) L.push('  Quer: ' + x.wants);
+        if (x.speech) L.push('  Jeito de falar: ' + x.speech);
+        if (x.secret) L.push('  Segredo: ' + x.secret);
+        if (x.notes) L.push('  Anotações: ' + x.notes);
+      });
+    }
+    var regs = state.regions.filter(function (r) { return regIds[r.id]; }).sort(byName);
+    if (regs.length) {
+      L.push('', 'REGIÕES ENVOLVIDAS');
+      regs.forEach(function (r) {
+        var f = findFaction(r.factionId);
+        L.push('- ' + r.name + ' (' + (f ? 'controlada por ' + f.name : 'sem controle') + ')' + (r.description ? ': ' + r.description : ''));
+        if (r.notes) L.push('  Anotações: ' + r.notes);
+      });
+    }
+    L.push('', 'GANCHOS DISPONÍVEIS');
+    if (avail.length) avail.forEach(function (h) {
+      var f = findFaction(h.factionId), nn = h.npcId ? findNpc(h.npcId) : null, r = h.regionId ? findRegion(h.regionId) : null;
+      var tags = [f ? f.name : '', nn ? nn.name : '', r ? r.name : ''].filter(Boolean).join(' / ');
+      L.push('- ' + h.hook + (tags ? ' [' + tags + ']' : ''));
+      if (h.complication) L.push('  Complicação: ' + h.complication);
+      if (h.consequence) L.push('  Se ignorarem: ' + h.consequence);
+    });
+    else L.push('- Nenhum gancho disponível.');
+    L.push('', BRIEF_END);
+    return L.join('\n');
+  }
+
   /* ===================== IMPORTAR / EXPORTAR ===================== */
   function exportJSON() {
     lastJob = collectImages().then(function (images) {
@@ -1866,6 +2366,12 @@
     if (!confirm('Apagar todas as facções e a crônica e começar um mundo novo? (Exporte antes se quiser guardar.)')) return;
     state = emptyState(); editingEntry = null; taggingEntry = null; resetUI(); lastJob = replaceImages({}); commit(); toast('Mundo novo criado.');
   });
+  $('hookWeek').addEventListener('change', function (ev) { hookWeekSel = Number(ev.target.value); });
+  $('hookFilter').addEventListener('change', function (ev) { hookFilter = ev.target.value; renderHookList(); });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.dataset && t.dataset.hookStatus) setHookStatus(findHook(t.dataset.hookStatus), t.value);
+  });
   $('mapSelect').addEventListener('change', function (ev) { currentMapId = ev.target.value; placingRegionId = null; renderMapTab(); refreshView(); });
   window.addEventListener('resize', function () { refreshView(true); });
   $('npcSearch').addEventListener('input', function (ev) { npcFilter.q = ev.target.value; renderNpcList(); });
@@ -1929,6 +2435,24 @@
       case 'npcnew': npcForm(null); break;
       case 'npcquick': npcForm(null, quickNpc()); break;
       case 'npcopen': npcSheet(b.dataset.npc); break;
+      case 'hookgen': generateHooks(Number($('hookWeek').value)); break;
+      case 'briefcopy':
+        var bw = b.dataset.week != null ? Number(b.dataset.week) : Number($('hookWeek').value);
+        if (!getWeek(bw, false)) { toast('Nenhuma semana com acontecimentos para resumir.'); break; }
+        copyText(weekBrief(bw));
+        break;
+      case 'tplmanage': templatesModal(); break;
+      case 'sugsave': saveSuggestion(Number(b.dataset.i)); break;
+      case 'sugedit': editSuggestion(Number(b.dataset.i)); break;
+      case 'sugreroll': rerollSuggestion(Number(b.dataset.i)); break;
+      case 'sugdrop': suggestions.splice(Number(b.dataset.i), 1); renderHookSuggestions(); break;
+      case 'hookedit': hookForm(findHook(b.dataset.id)); break;
+      case 'hookdel':
+        var hd = findHook(b.dataset.id);
+        if (hd && confirm('Excluir o gancho "' + hd.hook.slice(0, 60) + '…"?')) {
+          state.hooks = state.hooks.filter(function (x) { return x.id !== hd.id; }); commit(); toast('Gancho excluído.');
+        }
+        break;
       case 'regionopen': regionSheet(b.dataset.region); break;
       case 'regionnew': regionForm(null, null); break;
       case 'mapnew': mapForm(); break;
@@ -1970,6 +2494,9 @@
     importText: importText, weekSummary: weekSummary, exampleState: exampleState,
     getState: function () { return clone(state); },
     lastJob: function () { return lastJob; },
+    weekBrief: function (n) { return weekBrief(n); },
+    suggestions: function () { return clone(suggestions); },
+    generateHooks: function (n) { generateHooks(n); return clone(suggestions); },
     view: function () { var m = currentMap(); return m ? clone(mapView[m.id] || null) : null; },
     deleteFaction: function (id) { var n = deleteFaction(id); commit(); return n; },
     setState: function (s) { state = normalizeState(s); commit(); }
