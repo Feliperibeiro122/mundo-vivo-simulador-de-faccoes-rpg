@@ -19,12 +19,13 @@ Faz o mundo da campanha avançar sozinho entre as sessões. É um único arquivo
 9. Quando uma facção conclui um objetivo, o app pergunta se ela tomou alguma região. Toda mudança de controle entra na crônica, e **Desfazer semana** também a desfaz.
 10. Na aba **Ganchos**, escolha uma semana e clique em **🎣 Gerar ganchos**: o app cria 3 sugestões (gancho, complicação e consequência se ignorarem) a partir dos acontecimentos, usando NPCs livres e regiões quando existem. Guarde, edite, sorteie outra ou descarte cada sugestão; crie seus próprios modelos em **Meus modelos**. Marcar um gancho como resolvido ou ignorado sugere −1 ou +1 no relógio da facção, aplicado só com confirmação. **📋 Copiar resumo da semana** copia um texto completo (com segredos dos NPCs) pronto para colar numa IA ou nas suas notas.
 11. Na aba **Fios soltos**, anote promessas, mistérios, dívidas, ameaças e pistas em aberto (só o título é obrigatório). Cada fio conta as semanas desde que foi mexido pela última vez (**✋ Mexemos nisso** zera) e fica destacado depois de 4 semanas parado (configurável). Fios com prazo perguntam, quando vencem, se a consequência acontece: aplicar (vai para a crônica), adiar ou ignorar. Ganchos podem virar fios, e fios parados podem gerar ganchos.
+12. Na aba **Boatos**, gere o que os jogadores ouvem sobre a semana. Cada boato tem um grau (verdadeiro, exagerado ou falso) que só você vê. Edite, mude o grau, sorteie outro, aprove ou descarte; cole vários de uma vez (um por linha, com [verdadeiro], [exagerado] ou [falso]); e escreva boatos próprios para cada frase de avanço ou revés das facções em **💬 Boatos das frases**. **🍺 Tela dos jogadores** abre um quadro de taverna só com os boatos aprovados, para compartilhar no Discord ou no OBS.
 
 Os dados ficam no `localStorage` do navegador e as imagens dos mapas no IndexedDB; use **Exportar JSON** / **Importar JSON** para fazer backup ou trocar de aparelho (o JSON inclui as imagens).
 
 ## Testes
 
-`tests/test.js` testa a rolagem, o desfazer, a importação/exportação e o layout no celular; `tests/test-npcs.js` testa o módulo de NPCs e a compatibilidade com backups antigos; `tests/test-mapa.js` testa mapas, regiões, marcadores, zoom e o backup com imagens; `tests/test-ganchos.js` testa a geração de ganchos, os modelos, o efeito nos relógios e o resumo da semana; `tests/test-fios.js` testa os fios soltos, os prazos e o desfazer. Ambos usam Playwright:
+`tests/test.js` testa a rolagem, o desfazer, a importação/exportação e o layout no celular; `tests/test-npcs.js` testa o módulo de NPCs e a compatibilidade com backups antigos; `tests/test-mapa.js` testa mapas, regiões, marcadores, zoom e o backup com imagens; `tests/test-ganchos.js` testa a geração de ganchos, os modelos, o efeito nos relógios e o resumo da semana; `tests/test-fios.js` testa os fios soltos, os prazos e o desfazer; `tests/test-boatos.js` testa a geração, a colagem, a aprovação e a tela dos jogadores. Ambos usam Playwright:
 
 ```bash
 npm install playwright && npx playwright install chromium
@@ -33,4 +34,5 @@ node tests/test-npcs.js
 node tests/test-mapa.js
 node tests/test-ganchos.js
 node tests/test-fios.js
+node tests/test-boatos.js
 ```

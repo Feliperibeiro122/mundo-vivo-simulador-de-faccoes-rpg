@@ -70,7 +70,21 @@
   .toolbar-secondary { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 8px auto 0; }
 
   .tabs { display: flex; max-width: 1400px; margin: 8px auto 0; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-  #colHooks, #colThreads { display: none; grid-column: 1 / -1; }
+  #colHooks, #colThreads, #colRumors { display: none; grid-column: 1 / -1; }
+  main.tab-rumors #colRumors { display: block; }
+  main.tab-rumors #colFactions, main.tab-rumors #colChron { display: none; }
+  .rumor-card { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--c, #555); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .rumor-card.approved { border-color: #2f6b3e; border-left-color: var(--c, var(--ok)); }
+  .rumor-card .rumor-text { font-size: 16px; font-style: italic; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .grade-verdadeiro { color: var(--ok); border-color: #2f6b3e; }
+  .grade-exagerado { color: #f0b06a; border-color: #8a5f2a; }
+  .grade-falso { color: #f08a8a; border-color: #8a3a3a; }
+  .appr { color: var(--ok); border-color: #2f6b3e; }
+  .pend { color: var(--muted); }
+  .phr-block { background: #12151b; border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: grid; gap: 6px; }
+  .phr-block .phr { font-size: 14px; font-weight: 600; }
+  .paste-row { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: center; font-size: 14px; }
+  @media (max-width: 520px) { .paste-row { grid-template-columns: 1fr; } }
   main.tab-threads #colThreads { display: block; }
   main.tab-threads #colFactions, main.tab-threads #colChron { display: none; }
   .thread-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
@@ -318,6 +332,7 @@
     <button data-tab="map">Mapa</button>
     <button data-tab="hooks">Ganchos <span id="hookCount"></span></button>
     <button data-tab="threads">Fios soltos <span id="threadCount"></span></button>
+    <button data-tab="rumors">Boatos <span id="rumorCount"></span></button>
   </nav>
 </header>
 
@@ -370,6 +385,24 @@
       <select id="threadFilterFaction" aria-label="Filtrar por facção"></select>
     </div>
     <div id="threadList" class="hooks"></div>
+  </section>
+  <section class="col" id="colRumors">
+    <h2><span>Boatos</span></h2>
+    <div class="hook-tools">
+      <select id="rumorWeek" aria-label="Semana dos boatos"></select>
+      <button class="primary" data-act="rumorgen">🗣 Gerar boatos</button>
+      <button data-act="rumorpaste">📥 Colar boatos</button>
+      <button data-act="rumornew">✍ Novo boato</button>
+      <button data-act="rumorphrases" title="Boatos próprios para cada frase de avanço ou revés das facções">💬 Boatos das frases</button>
+    </div>
+    <div class="hook-tools">
+      <select id="rumorScope" aria-label="Quais semanas mostrar"></select>
+      <select id="rumorStatus" aria-label="Filtrar por aprovação"></select>
+      <button data-act="rumorbrief">📋 Copiar resumo da semana</button>
+      <button data-act="rumorplayers" title="Abre uma tela limpa só com os boatos aprovados">🍺 Tela dos jogadores</button>
+    </div>
+    <p class="hint" style="margin:-4px 0 10px">O grau (verdadeiro, exagerado ou falso) só aparece aqui. A tela dos jogadores mostra apenas os boatos aprovados, sem grau.</p>
+    <div id="rumorList" class="hooks"></div>
   </section>
   <section class="col" id="colMap">
     <h2><span>Mapa</span></h2>
@@ -468,6 +501,111 @@
   var THREAD_TYPES = [['promessa', 'Promessa'], ['misterio', 'Mistério'], ['divida', 'Dívida'], ['ameaca', 'Ameaça'], ['pista', 'Pista']];
   var THREAD_STATUSES = [['aberto', 'Aberto'], ['resolvido', 'Resolvido'], ['abandonado', 'Abandonado']];
   var HOOK_STATUSES = [['disponivel', 'Disponível'], ['usado', 'Usado'], ['resolvido', 'Resolvido'], ['ignorado', 'Ignorado']];
+  var RUMOR_GRADES = [['verdadeiro', 'Verdadeiro'], ['exagerado', 'Exagerado'], ['falso', 'Falso']];
+  var RUMOR_KINDS = [['avanco', 'Avanço'], ['reves', 'Revés'], ['conclusao', 'Objetivo concluído']];
+  var RUMOR_END = 'Com base nisso, escreva 6 boatos que os jogadores poderiam ouvir em tavernas, mercados e estradas sobre os acontecimentos desta semana. ' +
+    'Escreva um boato por linha, sem numeração, começando cada linha com [verdadeiro], [exagerado] ou [falso]. ' +
+    'Os boatos não podem revelar nenhum segredo dos NPCs nem citar o que está marcado como segredo acima.';
+  // Modelos de boato por tipo de acontecimento e grau. Lacunas: {faccao}, {objetivo}, {regiao}, {npc} e {rival}.
+  // Nunca usam segredos de NPCs: só nome da facção, objetivo público, região, nome de NPC e outra facção.
+  var RUMOR_TEMPLATES = {
+    avanco: {
+      verdadeiro: [
+        'Dizem que {faccao} anda ganhando terreno em {regiao}.',
+        'Um carroceiro jura que viu gente de {faccao} levando suprimentos para {regiao}.',
+        'Na taverna, comentam que {npc} anda de bolso cheio desde que {faccao} prosperou.',
+        'Ouvi dizer que {faccao} está cada vez mais perto do que quer: {objetivo}.',
+        'Os guardas de {regiao} andam calados: {faccao} tem amigos novos por lá.',
+        'Um mercador reclamou que agora precisa pedir licença a {faccao} para passar por {regiao}.',
+        'As notícias correm: os planos de {faccao} deram certo esta semana.',
+        'Viram {npc} brindando com gente importante. Dizem que {faccao} tem motivos para comemorar.'
+      ],
+      exagerado: [
+        'Dizem que {faccao} já domina {regiao} inteira e ninguém consegue detê-la.',
+        'Contam que {faccao} recebeu tanto ouro que paga dez vezes o preço por qualquer espada.',
+        'Juram que {npc} virou o braço direito do líder de {faccao} da noite para o dia.',
+        'Falam que {faccao} vai conseguir o que quer antes da próxima lua.',
+        'Um bêbado garante que metade de {regiao} já jurou lealdade a {faccao}.',
+        'Dizem que {rival} saiu correndo só de ouvir o nome de {faccao}.',
+        'Correm histórias de que {faccao} tem espiões em cada taverna, inclusive nesta.',
+        'Os mais assustados dizem que {faccao} vai cobrar impostos de toda {regiao} a partir de amanhã.'
+      ],
+      falso: [
+        'Dizem que {faccao} sofreu uma derrota humilhante em {regiao}.',
+        'Comentam que {faccao} está falida e vai se desfazer em poucas semanas.',
+        'Ouvi que {npc} traiu {faccao} e fugiu com os cofres.',
+        'Juram que {rival} está por trás de tudo o que {faccao} conquistou.',
+        'Um viajante garante que {faccao} desistiu de vez do que queria: {objetivo}.',
+        'Dizem que a peste chegou a {regiao} e que {faccao} abandonou o lugar.',
+        'Falam que {faccao} fez um pacto com demônios para ter sorte esta semana.',
+        'Um menino de recados jura que o líder de {faccao} morreu e ninguém quer contar.'
+      ]
+    },
+    reves: {
+      verdadeiro: [
+        'Dizem que as coisas não andam bem para {faccao} esta semana.',
+        'Um ferido chegou de {regiao} contando que {faccao} levou a pior.',
+        'Ouvi que {npc} anda gritando com todo mundo depois do fracasso de {faccao}.',
+        'Comentam que os planos de {faccao} deram para trás em {regiao}.',
+        'Os comerciantes de {regiao} respiram aliviados: {faccao} perdeu força por lá.',
+        'Alguém viu gente de {faccao} recolhendo seus feridos na estrada para {regiao}.',
+        'Na taverna, apostam quem vai pagar o pato pelo fracasso de {faccao}.',
+        'Dizem que {rival} riu alto quando soube do revés de {faccao}.'
+      ],
+      exagerado: [
+        'Dizem que {faccao} está acabada e não passa do próximo inverno.',
+        'Juram que {faccao} perdeu tudo o que tinha em {regiao}, até as botas.',
+        'Contam que {faccao} expulsou {npc} aos gritos depois do fracasso.',
+        'Falam que metade dos membros de {faccao} desertou numa única noite.',
+        'Um bardo já canta sobre a grande queda de {faccao}.',
+        'Dizem que {rival} vai tomar o lugar de {faccao} em {regiao} amanhã mesmo.',
+        'Garantem que {faccao} está tão desesperada que aceita qualquer mercenário, até crianças.',
+        'Contam que o líder de {faccao} não sai do quarto há dias, de tanta vergonha.'
+      ],
+      falso: [
+        'Dizem que {faccao} nunca esteve tão forte e que o tal revés foi teatro.',
+        'Comentam que {faccao} tomou {regiao} inteira esta semana.',
+        'Ouvi que {npc} assumiu o comando de {faccao} depois de um golpe.',
+        'Juram que quem sofreu o golpe foi {rival}, não {faccao}.',
+        'Um viajante garante que {faccao} já conseguiu o que queria: {objetivo}.',
+        'Falam que {faccao} encontrou um tesouro antigo em {regiao}.',
+        'Dizem que a guarda prendeu todos os líderes de {faccao}.',
+        'Um mendigo jura que {faccao} vai distribuir comida de graça em {regiao} para comemorar.'
+      ]
+    },
+    conclusao: {
+      verdadeiro: [
+        'Está todo mundo comentando: {faccao} conseguiu o que queria.',
+        'Dizem que {faccao} finalmente alcançou o que buscava: {objetivo}.',
+        'Em {regiao}, só se fala da vitória de {faccao}.',
+        'Viram {npc} comemorando. Parece que {faccao} completou seus planos.',
+        'Um arauto de {faccao} anunciou o feito em praça pública.',
+        'Dizem que {rival} não comentou nada desde a notícia da vitória de {faccao}.',
+        'Comentam que, depois desta vitória, {faccao} vai querer mais.',
+        'Os preços subiram em {regiao} desde que {faccao} conseguiu o que queria.'
+      ],
+      exagerado: [
+        'Dizem que, com essa vitória, {faccao} agora manda em tudo e em todos.',
+        'Juram que {faccao} vai dar uma festa de sete dias em {regiao}.',
+        'Contam que {npc} vai ganhar um título de nobreza pela vitória de {faccao}.',
+        'Falam que {rival} se rendeu de joelhos diante de {faccao}.',
+        'Um bardo jura que {faccao} venceu sem derramar uma gota de sangue.',
+        'Dizem que, depois disso, ninguém mais ousará desafiar {faccao} por cem anos.',
+        'Garantem que {faccao} já planeja conquistar o mundo inteiro.',
+        'Contam que o povo de {regiao} canta o nome de {faccao} nas ruas.'
+      ],
+      falso: [
+        'Dizem que {faccao} fracassou de vez e que tudo foi em vão.',
+        'Juram que a vitória foi de {rival}, e não de {faccao}.',
+        'Comentam que {npc} roubou o mérito, e agora {faccao} quer sua cabeça.',
+        'Um viajante garante que {faccao} desistiu no último momento.',
+        'Falam que {faccao} só venceu porque um dragão a ajudou.',
+        'Dizem que {regiao} foi destruída durante a vitória de {faccao}.',
+        'Ouvi que {faccao} vai se dissolver agora que conseguiu o que queria.',
+        'Juram que a tal vitória de {faccao} é mentira espalhada por ela mesma.'
+      ]
+    }
+  };
   var BRIEF_END = 'Com base nisso, sugira 3 cenas para a próxima sessão, cada uma com gancho, complicação e consequência se os jogadores ignorarem.';
   // Modelos de gancho: {faccao}, {objetivo}, {npc} e {regiao} são preenchidos na hora.
   // Sem NPC livre, {npc} vira "um agente de {faccao}"; sem região, {regiao} vira "um vilarejo próximo".
@@ -563,17 +701,35 @@
   function fillPhrase(text, f) {
     return String(text).replace(/\{faccao\}/gi, f.name).replace(/\{objetivo\}/gi, f.objective || 'seu objetivo');
   }
+  var lastOwnPhrase = ''; // frase própria sorteada por último (para usar os boatos dela)
   function pickPhrase(f, res) {
     var key = phraseKey(res);
     var own = (f.phrases && f.phrases[key]) ? f.phrases[key].filter(Boolean) : [];
     var list = own.length ? own : GENERIC[key];
-    var txt = fillPhrase(list[pickIndex(list.length)], f);
+    var raw = list[pickIndex(list.length)];
+    lastOwnPhrase = own.length ? raw : '';
+    var txt = fillPhrase(raw, f);
     if (res === 'avanca2') txt = 'Grande avanço! ' + txt;
     return txt;
   }
 
   /* ===================== ESTADO ===================== */
-  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], threads: [], settings: { staleWeeks: 4 }, undo: null }; }
+  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], threads: [], rumors: [], settings: { staleWeeks: 4 }, undo: null }; }
+
+  function normalizeRumor(r) {
+    if (!r || typeof r !== 'object') throw new Error('Boato inválido.');
+    var text = String(r.text || '').trim();
+    if (!text) throw new Error('Há um boato sem texto.');
+    return {
+      id: String(r.id || uid()), week: Math.max(0, Math.round(Number(r.week) || 0)), text: text,
+      grade: validKey(RUMOR_GRADES, r.grade) ? r.grade : 'verdadeiro',
+      approved: !!r.approved,
+      kind: validKey(RUMOR_KINDS, r.kind) ? r.kind : '',
+      source: ['modelo', 'faccao', 'colado', 'manual'].indexOf(r.source) >= 0 ? r.source : 'manual',
+      tplKey: String(r.tplKey || ''), entryId: String(r.entryId || ''), event: String(r.event || ''),
+      factionId: String(r.factionId || ''), npcId: String(r.npcId || ''), regionId: String(r.regionId || ''), threadId: String(r.threadId || '')
+    };
+  }
 
   function normalizeThread(t) {
     if (!t || typeof t !== 'object') throw new Error('Fio solto inválido.');
@@ -650,6 +806,18 @@
     };
   }
 
+  // Boatos próprios por frase: { "texto da frase": { verdadeiro, exagerado, falso } } (só os preenchidos)
+  function normPhraseRumors(o) {
+    var out = {};
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+    Object.keys(o).forEach(function (k) {
+      var v = o[k], rec = {};
+      if (!v || typeof v !== 'object') return;
+      ['verdadeiro', 'exagerado', 'falso'].forEach(function (g) { var t = String(v[g] || '').trim(); if (t) rec[g] = t; });
+      if (Object.keys(rec).length && String(k).trim()) out[String(k).trim()] = rec;
+    });
+    return out;
+  }
   function normalizeFaction(f) {
     if (!f || typeof f !== 'object') throw new Error('Facção inválida.');
     var name = String(f.name || '').trim();
@@ -672,7 +840,8 @@
       pendingCompletion: !!f.pendingCompletion && progress >= size,
       completed: Array.isArray(f.completed) ? f.completed.filter(function (c) { return c && c.objective != null; })
         .map(function (c) { return { objective: String(c.objective), week: Number(c.week) || 0 }; }) : [],
-      phrases: { avanco: arr(ph.avanco), empate: arr(ph.empate), reves: arr(ph.reves) }
+      phrases: { avanco: arr(ph.avanco), empate: arr(ph.empate), reves: arr(ph.reves) },
+      phraseRumors: normPhraseRumors(f.phraseRumors)
     };
   }
 
@@ -691,7 +860,7 @@
         rolled: !!w.rolled,
         note: String(w.note || ''),
         entries: Array.isArray(w.entries) ? w.entries.filter(function (e) { return e && typeof e === 'object'; }).map(function (e) {
-          return {
+          var ne = {
             id: String(e.id || uid()),
             type: String(e.type || 'roll'),
             factionId: String(e.factionId || ''),
@@ -710,6 +879,8 @@
             regionId: e.regionId ? String(e.regionId) : '',
             threadId: e.threadId ? String(e.threadId) : ''
           };
+          if (e.phrase) ne.phrase = String(e.phrase);
+          return ne;
         }) : []
       };
     }) : [];
@@ -775,6 +946,17 @@
       if (!hids[t.hookId]) t.hookId = '';
     });
     out.hooks.forEach(function (h) { if (!thids[h.threadId]) h.threadId = ''; });
+    // Boatos (backups antigos não têm: o mundo abre sem boatos)
+    out.rumors = Array.isArray(s.rumors) ? s.rumors.map(normalizeRumor) : [];
+    var ruids = {};
+    out.rumors.forEach(function (r) {
+      if (ruids[r.id]) r.id = uid();
+      ruids[r.id] = true;
+      if (!hfac[r.factionId]) r.factionId = '';
+      if (!hnpc[r.npcId]) r.npcId = '';
+      if (!hreg[r.regionId]) r.regionId = '';
+      if (!thids[r.threadId]) r.threadId = '';
+    });
     var stw = s.settings && typeof s.settings === 'object' ? Math.round(Number(s.settings.staleWeeks)) : NaN;
     out.settings = { staleWeeks: isFinite(stw) && stw >= 1 ? Math.min(52, stw) : 4 };
     out.undo = null; // o desfazer da última semana é mantido se vier no arquivo
@@ -821,12 +1003,14 @@
     state.npcs.forEach(function (npc) { if (npc.factionId === id) { npc.factionId = ''; n++; } });
     state.hooks.forEach(function (h) { if (h.factionId === id) h.factionId = ''; });
     state.threads.forEach(function (t) { if (t.factionId === id) t.factionId = ''; });
+    state.rumors.forEach(function (r) { if (r.factionId === id) r.factionId = ''; });
     return n;
   }
   function deleteNpc(id) {
     state.npcs = state.npcs.filter(function (x) { return x.id !== id; });
     state.hooks.forEach(function (h) { if (h.npcId === id) h.npcId = ''; });
     state.threads.forEach(function (t) { if (t.npcId === id) t.npcId = ''; });
+    state.rumors.forEach(function (r) { if (r.npcId === id) r.npcId = ''; });
     state.chronicle.forEach(function (w) { w.entries.forEach(function (e) { e.npcIds = (e.npcIds || []).filter(function (x) { return x !== id; }); }); });
   }
   function getWeek(n, create) {
@@ -882,6 +1066,7 @@
       e.roll = roll; e.bonus = f.strength; e.total = total; e.result = res;
       e.delta = f.progress - before; e.before = before; e.after = f.progress;
       e.text = pickPhrase(f, res);
+      if (lastOwnPhrase) e.phrase = lastOwnPhrase;
       bucket.entries.push(e);
       if (f.progress >= f.clockSize) markCompletion(f, state.week, bucket);
     });
@@ -1080,7 +1265,8 @@
       banner +
       npcChips(npcsOf(f.id), 'NPCs: ') + regionChips(regionsOf(f.id)) +
       threadChips(state.threads.filter(function (t) { return t.factionId === f.id && t.status === 'aberto'; }), 'Fios: ') +
-      '<details><summary>Descrição e histórico</summary>' + desc + hist + '</details>' +
+      '<details><summary>Descrição e histórico</summary>' + desc + hist +
+        '<button class="small" style="margin-top:6px" data-act="rumorphrases" data-id="' + f.id + '">💬 Boatos das frases</button></details>' +
       '<div class="actions">' + closedBtns +
         '<button class="small" data-act="edit" data-id="' + f.id + '">Editar</button>' +
         '<button class="small danger" data-act="delete" data-id="' + f.id + '" aria-label="Excluir">Excluir</button></div>' +
@@ -1212,7 +1398,7 @@
     renderNpcList();
   }
 
-  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); renderThreadsTab(); }
+  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); renderThreadsTab(); renderRumorsTab(); }
 
   /* ===================== RESUMO / CÓPIA ===================== */
   function weekSummary(n) {
@@ -1270,7 +1456,8 @@
       closeModal();
     });
     var first = form.querySelector('input[type=text], textarea, input[type=number]');
-    if (first) setTimeout(function () { first.focus(); }, 30);
+    // só foca o primeiro campo se a pessoa ainda não estiver digitando em outro campo do formulário
+    if (first) setTimeout(function () { if (!form.contains(document.activeElement)) first.focus(); }, 30);
     return form;
   }
 
@@ -1327,6 +1514,8 @@
         var target = findFaction(f.id);
         var objectiveChanged = target.objective !== data.objective;
         Object.keys(data).forEach(function (k) { target[k] = data[k]; });
+        var keepPh = target.phrases.avanco.concat(target.phrases.reves);
+        Object.keys(target.phraseRumors || {}).forEach(function (k) { if (keepPh.indexOf(k) < 0) delete target.phraseRumors[k]; });
         // Trocar o objetivo de uma facção concluída equivale a "novo objetivo": o relógio não fica cheio.
         if (target.pendingCompletion && objectiveChanged) target.progress = Math.min(target.progress, target.clockSize - 1);
         if (target.progress < target.clockSize || target.status === 'encerrada') {
@@ -1497,6 +1686,7 @@
     state.npcs.forEach(function (n) { if (n.regionId === id) n.regionId = ''; });
     state.hooks.forEach(function (h) { if (h.regionId === id) h.regionId = ''; });
     state.threads.forEach(function (t) { if (t.regionId === id) t.regionId = ''; });
+    state.rumors.forEach(function (r) { if (r.regionId === id) r.regionId = ''; });
   }
 
   function regionChips(list) {
@@ -1707,7 +1897,7 @@
   var addMode = false;       // "Adicionar marcador"
   var placingRegionId = null; // região esperando um clique no mapa
   function currentMap() { return findMap(currentMapId) || state.maps[0] || null; }
-  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; deadlineQueue = []; }
+  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; deadlineQueue = []; rumorWeekSel = null; }
 
   function pickImageFile() {
     return new Promise(function (res) {
@@ -2303,7 +2493,8 @@
   }
 
   /* ----- resumo completo da semana (para colar numa IA ou nas suas notas) ----- */
-  function weekBrief(n) {
+  function weekBrief(n, opts) {
+    opts = opts || {};
     var w = getWeek(n, false);
     var L = ['MUNDO VIVO — RESUMO DA SEMANA ' + n + (w && !w.rolled ? ' (em andamento)' : ''), ''];
     var facIds = {}, npcIds = {}, regIds = {};
@@ -2381,7 +2572,13 @@
       if (h.consequence) L.push('  Se ignorarem: ' + h.consequence);
     });
     else L.push('- Nenhum gancho disponível.');
-    L.push('', BRIEF_END);
+    if (opts.rumors) {
+      var circ = state.rumors.filter(function (r) { return r.approved; });
+      L.push('', 'BOATOS JÁ EM CIRCULAÇÃO (não repita)');
+      if (circ.length) circ.forEach(function (r) { L.push('- ' + r.text); });
+      else L.push('- Nenhum.');
+    }
+    L.push('', opts.end || BRIEF_END);
     return L.join('\n');
   }
 
@@ -2450,6 +2647,7 @@
     var regOpts = [['', 'Nenhuma região']].concat(state.regions.slice().sort(byName).map(function (r) { return [r.id, r.name]; }));
     var body =
       (preset && preset.hookId ? '<p class="hint">Fio criado a partir de um gancho. Ajuste o que quiser antes de salvar.</p>' : '') +
+      (preset && preset.rumorId ? '<p class="hint">Fio criado a partir de um boato. Ajuste o que quiser antes de salvar.</p>' : '') +
       '<label class="field"><span>Título *</span><input type="text" name="title" maxlength="160" value="' + esc(d.title || '') + '"></label>' +
       '<div class="grid2"><label class="field"><span>Tipo</span><select name="type">' + opts([['', 'Sem tipo']].concat(THREAD_TYPES), d.type || '') + '</select></label>' +
       '<label class="field"><span>Status</span><select name="status">' + opts(THREAD_STATUSES, d.status || 'aberto') + '</select></label></div>' +
@@ -2478,6 +2676,7 @@
         data.hookId = (preset && preset.hookId) || '';
         state.threads.push(normalizeThread(data));
         if (data.hookId) { var hk = findHook(data.hookId); if (hk) hk.threadId = state.threads[state.threads.length - 1].id; }
+        if (preset && preset.rumorId) { var rmk = findRumor(preset.rumorId); if (rmk) rmk.threadId = state.threads[state.threads.length - 1].id; }
         toast('Fio criado.');
       } else {
         var timing = data.createdWeek !== t.createdWeek || data.deadline !== t.deadline;
@@ -2653,6 +2852,317 @@
     toast(suggestions.length + ' gancho(s) gerado(s) a partir de fios parados.');
   }
 
+  /* ===================== BOATOS ===================== */
+  var rumorWeekSel = null;
+  var rumorFilter = { scope: 'week', status: '' };
+  function findRumor(id) { for (var i = 0; i < state.rumors.length; i++) if (state.rumors[i].id === id) return state.rumors[i]; return null; }
+  function rumorKind(e) {
+    var k = entryKind(e);
+    return k === 'avanco' || k === 'reves' || k === 'conclusao' ? k : null; // "sem mudança" não vira boato
+  }
+  function rumorEvents(n) {
+    var w = getWeek(n, false);
+    if (!w) return [];
+    return w.entries.filter(function (e) { return rumorKind(e) && findFaction(e.factionId); }).map(function (e) {
+      return { entry: e, kind: rumorKind(e), faction: findFaction(e.factionId),
+        text: 'Semana ' + w.week + ' — ' + e.name + ' (' + entryLabel(e) + '): ' + e.text };
+    });
+  }
+  // sorteia o grau: mais verdade que mentira
+  function pickGrade() { var x = Math.random(); return x < 0.5 ? 'verdadeiro' : x < 0.8 ? 'exagerado' : 'falso'; }
+  function ownPhraseRumors(ev) {
+    var f = ev.faction, ph = ev.entry.phrase;
+    if (!ph || !f.phraseRumors || !f.phraseRumors[ph]) return null;
+    return f.phraseRumors[ph];
+  }
+  function fillRumor(text, f, npc, region) {
+    var rivals = state.factions.filter(function (x) { return x.id !== f.id && x.status !== 'encerrada'; });
+    var rival = rivals.length ? pick(rivals).name : 'um velho rival';
+    return fillHook(String(text || '').replace(/\{rival\}/gi, rival)
+      .replace(/\{npc\}/gi, npc ? npc.name : 'alguém de dentro')
+      .replace(/\{regiao\}/gi, region ? region.name : 'uma vila próxima'), f, npc, region);
+  }
+  // Monta um boato a partir de um acontecimento. Prefere o boato próprio da frase sorteada, se houver.
+  function buildRumor(ev, usedKeys, forceGrade, avoidKey) {
+    var own = ownPhraseRumors(ev), grade, text, key, source;
+    var ownKeys = own ? Object.keys(own).filter(function (g) { var k = 'f:' + ev.entry.id + ':' + g; return usedKeys.indexOf(k) < 0 && k !== avoidKey; }) : [];
+    if (ownKeys.length && (!forceGrade || ownKeys.indexOf(forceGrade) >= 0)) {
+      grade = forceGrade || pick(ownKeys);
+      key = 'f:' + ev.entry.id + ':' + grade; text = own[grade]; source = 'faccao';
+    } else {
+      grade = forceGrade || pickGrade();
+      var list = RUMOR_TEMPLATES[ev.kind][grade].map(function (t, i) { return { key: ev.kind + ':' + grade + ':' + i, text: t }; })
+        .filter(function (t) { return usedKeys.indexOf(t.key) < 0 && t.key !== avoidKey; });
+      if (!list.length) return null;
+      var tpl = pick(list);
+      key = tpl.key; text = tpl.text; source = 'modelo';
+    }
+    var npc = pickNpc(ev, []), region = pickRegion(ev, npc);
+    return { week: hookWeekSelSafe(ev), text: fillRumor(text, ev.faction, npc, region), grade: grade, approved: false, kind: ev.kind,
+      source: source, tplKey: key, entryId: ev.entry.id, event: ev.text,
+      factionId: ev.faction.id, npcId: npc ? npc.id : '', regionId: region ? region.id : '', threadId: '' };
+  }
+  function hookWeekSelSafe(ev) {
+    for (var i = 0; i < state.chronicle.length; i++) if (state.chronicle[i].entries.indexOf(ev.entry) >= 0) return state.chronicle[i].week;
+    return state.week;
+  }
+  // Gera um boato por acontecimento (mínimo 3, máximo 6), sem repetir modelo.
+  // Substitui os boatos gerados e ainda não aprovados da mesma semana; aprovados e colados ficam.
+  function generateRumors(n) {
+    rumorWeekSel = n;
+    var events = rumorEvents(n);
+    if (!events.length) { toast('Essa semana não tem avanços, revezes ou objetivos concluídos para virar boato.'); return; }
+    var removed = state.rumors.filter(function (r) { return r.week === n && !r.approved && (r.source === 'modelo' || r.source === 'faccao'); }).length;
+    state.rumors = state.rumors.filter(function (r) { return !(r.week === n && !r.approved && (r.source === 'modelo' || r.source === 'faccao')); });
+    var prio = { conclusao: 0, avanco: 1, reves: 1 };
+    var ordered = shuffle(events).sort(function (a, b) { return prio[a.kind] - prio[b.kind]; });
+    // não repete modelos dos boatos que ficaram na semana (aprovados, por exemplo)
+    var used = state.rumors.filter(function (r) { return r.week === n && r.tplKey; }).map(function (r) { return r.tplKey; });
+    var count = Math.min(6, Math.max(3, events.length)), made = 0;
+    for (var i = 0; made < count && i < count * 3; i++) {
+      var r = buildRumor(ordered[i % ordered.length], used);
+      if (!r) continue;
+      used.push(r.tplKey);
+      state.rumors.push(normalizeRumor(r));
+      made++;
+    }
+    rumorFilter.scope = 'week';
+    commit();
+    toast(made + ' boatos gerados para a semana ' + n + (removed ? ' (os ' + removed + ' pendentes anteriores foram substituídos)' : '') + '.');
+  }
+  function rerollRumor(r) {
+    if (!r) return;
+    var entry = r.entryId ? findEntry(r.entryId) : null;
+    var ev = entry && findFaction(entry.factionId) && rumorKind(entry) ? rumorEvents(r.week).filter(function (x) { return x.entry.id === entry.id; })[0] : null;
+    if (!ev) { toast('Este boato não veio de um acontecimento da crônica; edite o texto à mão.'); return; }
+    var used = state.rumors.filter(function (x) { return x.week === r.week && x.id !== r.id; }).map(function (x) { return x.tplKey; }).filter(Boolean);
+    var next = buildRumor(ev, used, r.grade, r.tplKey) || buildRumor(ev, used, null, r.tplKey);
+    if (!next) { toast('Não há outro modelo disponível.'); return; }
+    ['text', 'grade', 'kind', 'source', 'tplKey', 'npcId', 'regionId'].forEach(function (k) { r[k] = next[k]; });
+    r.approved = false;
+    commit();
+    toast('Outro boato sorteado (grau ' + labelOf(RUMOR_GRADES, r.grade).toLowerCase() + ').');
+  }
+
+  function rumorForm(r) {
+    var isNew = !r, d = r || { grade: 'verdadeiro', week: rumorWeekSel != null ? rumorWeekSel : state.week };
+    var body = '<label class="field"><span>Texto do boato *</span><textarea name="text" rows="3">' + esc(d.text || '') + '</textarea></label>' +
+      '<div class="grid2"><label class="field"><span>Grau (só você vê)</span><select name="grade">' +
+        RUMOR_GRADES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === d.grade ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="field"><span>Facção</span><select name="factionId">' +
+        factionOptions('Nenhuma facção').map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === (d.factionId || '') ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') +
+      '</select></label></div>' +
+      (r && r.event ? '<p class="hint">Origem: ' + esc(r.event) + '</p>' : '') +
+      '<p class="hint">Não escreva segredos de NPCs aqui se o boato for para os jogadores.</p>';
+    openModal(isNew ? 'Novo boato' : 'Editar boato', body, function (form) {
+      var el = form.elements, text = el['text'].value.trim();
+      if (!text) return 'Escreva o texto do boato.';
+      if (isNew) state.rumors.push(normalizeRumor({ text: text, grade: el['grade'].value, factionId: el['factionId'].value, week: d.week, source: 'manual' }));
+      else { r.text = text; r.grade = el['grade'].value; r.factionId = el['factionId'].value; }
+      commit();
+      toast(isNew ? 'Boato criado (pendente de aprovação).' : 'Boato atualizado.');
+    }, isNew ? 'Criar boato' : 'Salvar');
+  }
+
+  /* ----- colar vários boatos ----- */
+  function parseRumorLines(text) {
+    return String(text || '').split('\n').map(function (line) {
+      var l = line.trim().replace(/^(?:[-*•]|\d+[.)])\s*/, '');
+      if (!l) return null;
+      var m = /^\[\s*(verdadeiro|exagerado|falso)\s*\]\s*[-:–—]?\s*(.*)$/i.exec(l);
+      if (m) return m[2].trim() ? { grade: m[1].toLowerCase(), text: m[2].trim() } : null;
+      return { grade: '', text: l };
+    }).filter(Boolean);
+  }
+  function pasteRumorsForm() {
+    var week = rumorWeekSel != null ? rumorWeekSel : state.week;
+    openModal('Colar boatos', '<p style="margin:0">Um boato por linha. Comece a linha com <b>[verdadeiro]</b>, <b>[exagerado]</b> ou <b>[falso]</b>; ' +
+      'sem marcação, o app pergunta o grau. Todos entram como <b>não aprovados</b> na semana ' + week + '.</p>' +
+      '<label class="field"><span>Boatos</span><textarea name="lines" rows="10" placeholder="[verdadeiro] Dizem que a guilda comprou o capitão do porto.&#10;[falso] Juram que o rei morreu.&#10;Um mercador viu luzes estranhas na torre."></textarea></label>',
+      function (form) {
+        var items = parseRumorLines(form.elements['lines'].value);
+        if (!items.length) return 'Cole pelo menos um boato.';
+        var marked = items.filter(function (x) { return x.grade; }), unmarked = items.filter(function (x) { return !x.grade; });
+        marked.forEach(function (x) { state.rumors.push(normalizeRumor({ text: x.text, grade: x.grade, week: week, source: 'colado' })); });
+        if (marked.length) commit();
+        if (unmarked.length) setTimeout(function () { askGrades(unmarked, week, marked.length); }, 0);
+        else toast(marked.length + ' boato(s) colado(s), pendentes de aprovação.');
+      }, 'Adicionar');
+  }
+  function askGrades(items, week, already) {
+    var opts = '<option value="">Escolha…</option>' + RUMOR_GRADES.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
+    var body = '<p style="margin:0">' + (already ? already + ' boato(s) com marcação já entraram. ' : '') +
+      'Qual é o grau ' + (items.length === 1 ? 'deste boato' : 'destes ' + items.length + ' boatos') + '?</p>' +
+      '<label class="field"><span>Marcar todos como</span><select data-all>' + opts + '</select></label>' +
+      items.map(function (x, i) { return '<div class="paste-row"><span>' + esc(x.text) + '</span><select name="g' + i + '" aria-label="Grau">' + opts + '</select></div>'; }).join('');
+    var form = openModal('Grau dos boatos sem marcação', body, function (form) {
+      var grades = items.map(function (x, i) { return form.elements['g' + i].value; });
+      if (grades.some(function (g) { return !g; })) return 'Escolha o grau de todos os boatos.';
+      items.forEach(function (x, i) { state.rumors.push(normalizeRumor({ text: x.text, grade: grades[i], week: week, source: 'colado' })); });
+      commit();
+      toast((items.length + already) + ' boato(s) colado(s), pendentes de aprovação.');
+    }, 'Adicionar boatos');
+    form.querySelector('[data-all]').addEventListener('change', function (ev) {
+      items.forEach(function (x, i) { form.elements['g' + i].value = ev.target.value; });
+    });
+  }
+
+  /* ----- boatos próprios por frase ----- */
+  function phraseRumorsForm(factionId) {
+    if (!state.factions.length) { toast('Crie uma facção primeiro.'); return; }
+    var f = findFaction(factionId) || state.factions[0];
+    var phrases = [];
+    f.phrases.avanco.forEach(function (p) { phrases.push(['Avanço', p]); });
+    f.phrases.reves.forEach(function (p) { phrases.push(['Revés', p]); });
+    var rec = f.phraseRumors || {};
+    var body = '<label class="field"><span>Facção</span><select data-fac>' + state.factions.map(function (x) {
+        return '<option value="' + x.id + '"' + (x.id === f.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+      '<p class="hint" style="font-size:13px">Quando uma destas frases for sorteada na semana, o boato escrito aqui substitui o modelo. Deixe vazio para usar os modelos. ' +
+        'Lacunas: {faccao}, {objetivo}, {regiao}, {npc}, {rival}.</p>' +
+      (phrases.length ? phrases.map(function (p, i) {
+        var v = rec[p[1]] || {};
+        return '<div class="phr-block"><div class="phr"><span class="badge">' + p[0] + '</span> ' + esc(p[1]) + '</div>' +
+          RUMOR_GRADES.map(function (g) {
+            return '<input type="text" name="p' + i + '_' + g[0] + '" maxlength="300" placeholder="Boato ' + g[1].toLowerCase() + ' (opcional)" value="' + esc(v[g[0]] || '') + '">';
+          }).join('') + '</div>';
+      }).join('') : '<div class="empty">' + esc(f.name) + ' usa as frases genéricas. Cadastre frases próprias de avanço ou revés em <b>Editar</b> no card da facção.</div>');
+    var form = openModal('Boatos das frases', body, phrases.length ? function (form) {
+      var out = {};
+      phrases.forEach(function (p, i) {
+        var o = {};
+        RUMOR_GRADES.forEach(function (g) { o[g[0]] = form.elements['p' + i + '_' + g[0]].value; });
+        out[p[1]] = o;
+      });
+      f.phraseRumors = normPhraseRumors(out);
+      commit();
+      toast('Boatos das frases de ' + f.name + ' salvos.');
+    } : null, phrases.length ? 'Salvar boatos' : 'Fechar');
+    form.querySelector('[data-fac]').addEventListener('change', function (ev) { var id = ev.target.value; closeModal(); phraseRumorsForm(id); });
+  }
+
+  /* ----- lista ----- */
+  function rumorWeeks() {
+    var set = {};
+    state.chronicle.forEach(function (w) { if (w.entries.length) set[w.week] = true; });
+    state.rumors.forEach(function (r) { set[r.week] = true; });
+    return Object.keys(set).map(Number).sort(function (a, b) { return b - a; });
+  }
+  function filteredRumors() {
+    return state.rumors.filter(function (r) {
+      if (rumorFilter.scope === 'week' && r.week !== rumorWeekSel) return false;
+      if (rumorFilter.status === 'aprovados' && !r.approved) return false;
+      if (rumorFilter.status === 'pendentes' && r.approved) return false;
+      return true;
+    });
+  }
+  function rumorCardHTML(r) {
+    var f = findFaction(r.factionId), n = r.npcId ? findNpc(r.npcId) : null, g = r.regionId ? findRegion(r.regionId) : null;
+    var src = { modelo: 'modelo', faccao: 'boato da frase', colado: 'colado', manual: 'escrito à mão' }[r.source];
+    return '<article class="rumor-card' + (r.approved ? ' approved' : '') + '" style="--c:' + esc(f ? f.color : '#555') + '" data-rumor-card="' + r.id + '">' +
+      (r.event ? '<div class="event" style="font-size:13px;color:var(--muted);background:#12151b;border-radius:6px;padding:6px 8px">' + esc(r.event) + '</div>' : '') +
+      '<p class="rumor-text">“' + esc(r.text) + '”</p>' +
+      '<div class="hook-meta">' +
+        '<span class="badge grade-' + r.grade + '">' + esc(labelOf(RUMOR_GRADES, r.grade)) + '</span>' +
+        '<span class="badge ' + (r.approved ? 'appr' : 'pend') + '">' + (r.approved ? '✓ Aprovado' : 'Pendente') + '</span>' +
+        '<span class="badge">Semana ' + r.week + ' · ' + src + '</span>' +
+        (f ? '<span class="badge" style="color:' + esc(f.color) + '">' + esc(f.name) + '</span>' : '') +
+        (n ? '<button type="button" class="chip st-' + esc(n.status) + '" data-act="npcopen" data-npc="' + n.id + '">👤 ' + esc(n.name) + '</button>' : '') +
+        (g ? '<button type="button" class="chip" style="--c:' + esc(regionColor(g)) + '" data-act="regionopen" data-region="' + g.id + '">📍 ' + esc(g.name) + '</button>' : '') +
+      '</div>' +
+      '<div class="actions">' +
+        '<button class="small ' + (r.approved ? '' : 'primary') + '" data-act="rumorapprove" data-rumor="' + r.id + '">' + (r.approved ? 'Desaprovar' : '✓ Aprovar') + '</button>' +
+        '<select data-rumor-grade="' + r.id + '" aria-label="Grau do boato" style="flex:1;min-width:120px">' +
+          RUMOR_GRADES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === r.grade ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+        '<button class="small" data-act="rumoredit" data-rumor="' + r.id + '">Editar</button>' +
+        (r.entryId ? '<button class="small" data-act="rumorreroll" data-rumor="' + r.id + '">🎲 Sortear outro</button>' : '') +
+        '<button class="small" data-act="rumor2thread" data-rumor="' + r.id + '">🧵 ' + (r.threadId && findThread(r.threadId) ? 'Ver fio' : 'Virar fio') + '</button>' +
+        '<button class="small danger" data-act="rumordrop" data-rumor="' + r.id + '">Descartar</button>' +
+      '</div></article>';
+  }
+  function renderRumorList() {
+    var list = filteredRumors().slice().reverse();
+    $('rumorList').innerHTML = list.length ? list.map(rumorCardHTML).join('') :
+      '<div class="empty">' + (state.rumors.length ? 'Nenhum boato com esses filtros.' :
+        (rumorWeeks().length ? 'Nenhum boato ainda. Clique em <b>🗣 Gerar boatos</b> ou cole os seus em <b>📥 Colar boatos</b>.' : 'Passe uma semana para gerar boatos, ou cole os seus em <b>📥 Colar boatos</b>.')) + '</div>';
+  }
+  function renderRumorsTab() {
+    var weeks = rumorWeeks(), sel = $('rumorWeek');
+    if (rumorWeekSel == null || weeks.indexOf(rumorWeekSel) < 0) {
+      var rolled = state.chronicle.filter(function (w) { return w.rolled && w.entries.length; }).map(function (w) { return w.week; });
+      rumorWeekSel = rolled.length ? Math.max.apply(null, rolled) : (weeks.length ? weeks[0] : state.week);
+    }
+    if (weeks.indexOf(rumorWeekSel) < 0) weeks.unshift(rumorWeekSel);
+    sel.innerHTML = weeks.map(function (n) {
+      var w = getWeek(n, false), nr = state.rumors.filter(function (r) { return r.week === n; }).length;
+      return '<option value="' + n + '"' + (n === rumorWeekSel ? ' selected' : '') + '>Semana ' + n + (w && !w.rolled ? ' (em andamento)' : '') +
+        ' — ' + (w ? w.entries.length : 0) + ' acontecimento(s), ' + nr + ' boato(s)</option>';
+    }).join('');
+    fillSelect($('rumorScope'), [['week', 'Só a semana escolhida'], ['all', 'Todas as semanas']], rumorFilter.scope);
+    var ap = state.rumors.filter(function (r) { return r.approved; }).length;
+    fillSelect($('rumorStatus'), [['', 'Todos (' + state.rumors.length + ')'], ['pendentes', 'Pendentes (' + (state.rumors.length - ap) + ')'], ['aprovados', 'Aprovados (' + ap + ')']], rumorFilter.status);
+    var pend = state.rumors.length - ap;
+    $('rumorCount').textContent = state.rumors.length ? '(' + ap + (pend ? ' + ' + pend + ' pend.' : '') + ')' : '';
+    renderRumorList();
+  }
+
+  /* ----- tela dos jogadores ----- */
+  // Só textos aprovados: sem grau, sem segredos, sem origem e sem controles do mestre.
+  function playersRumors(scope) {
+    return state.rumors.filter(function (r) { return r.approved && (scope === 'all' || r.week === rumorWeekSel); }).map(function (r) { return r.text; });
+  }
+  function playersHTML(texts) {
+    var notes = texts.map(function (t, i) {
+      var rot = ((i * 37) % 7) - 3;
+      return '<div class="note" style="transform:rotate(' + rot + 'deg)"><span class="pin"></span><p>' + esc(t) + '</p></div>';
+    }).join('');
+    var plain = texts.join('\n');
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<title>Quadro de boatos</title><style>' +
+      '*{box-sizing:border-box}html,body{margin:0;min-height:100%}' +
+      'body{font-family:Georgia,"Times New Roman",serif;color:#2b1d0e;min-height:100vh;padding:28px 20px 80px;' +
+      'background:radial-gradient(ellipse at 50% 0%,rgba(255,200,120,.18),transparent 60%),' +
+      'repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 2px,transparent 2px 160px),' +
+      'repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 7px),linear-gradient(180deg,#5b3a1f,#3e2612);}' +
+      'h1{text-align:center;color:#f3dfb0;font-size:clamp(26px,5vw,44px);letter-spacing:2px;margin:0 0 6px;text-shadow:0 2px 0 #000,0 0 18px rgba(255,190,90,.35)}' +
+      '.sub{text-align:center;color:#d8c08c;font-style:italic;margin:0 0 26px}' +
+      '.board{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:26px}' +
+      '.note{position:relative;background:linear-gradient(180deg,#f6e7bf,#ead39a);padding:26px 18px 18px;border-radius:2px;' +
+      'box-shadow:0 8px 18px rgba(0,0,0,.45),inset 0 0 28px rgba(140,90,30,.25)}' +
+      '.note p{margin:0;font-size:19px;line-height:1.45}' +
+      '.pin{position:absolute;top:8px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;' +
+      'background:radial-gradient(circle at 35% 35%,#ff8a7a,#a3170c);box-shadow:0 2px 3px rgba(0,0,0,.5)}' +
+      '.empty{grid-column:1/-1;text-align:center;color:#f3dfb0;font-size:20px;font-style:italic;padding:40px}' +
+      '#copy{position:fixed;right:16px;bottom:16px;font:inherit;font-size:15px;background:#f3dfb0;color:#2b1d0e;border:2px solid #2b1d0e;border-radius:8px;padding:10px 16px;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.4)}' +
+      '#manual{display:none;position:fixed;left:16px;right:16px;bottom:70px;height:160px;font:15px Georgia,serif;padding:10px}' +
+      '#msg{position:fixed;right:16px;bottom:66px;color:#f3dfb0;font-style:italic}' +
+      '</style></head><body><h1>Ouvido na taverna</h1><p class="sub">O que se comenta pelas mesas e estradas</p>' +
+      '<main class="board">' + (notes || '<div class="empty">Nenhum boato por enquanto.</div>') + '</main>' +
+      (texts.length ? '<button id="copy" type="button">Copiar boatos</button><span id="msg"></span><textarea id="manual" readonly>' + esc(plain) + '</textarea>' : '') +
+      '<script>(function(){var b=document.getElementById("copy");if(!b)return;var t=document.getElementById("manual"),m=document.getElementById("msg");' +
+      'function ok(){m.textContent="Boatos copiados!";setTimeout(function(){m.textContent=""},2500)}' +
+      'function fb(){t.style.display="block";t.select();var r=false;try{r=document.execCommand("copy")}catch(e){}if(r){t.style.display="none";ok()}else{m.textContent="Selecione o texto e copie."}}' +
+      'b.addEventListener("click",function(){var s=t.value;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(s).then(ok,fb)}else fb()})})();<\/script>' +
+      '</body></html>';
+  }
+  function openPlayersScreen() {
+    var texts = playersRumors(rumorFilter.scope);
+    var html = playersHTML(texts);
+    var w = null;
+    try { w = window.open('', 'mundoVivoQuadro'); } catch (e) { w = null; }
+    if (w && w.document) {
+      w.document.open(); w.document.write(html); w.document.close();
+      toast(texts.length ? 'Tela dos jogadores aberta com ' + texts.length + ' boato(s) aprovado(s).' : 'Tela aberta, mas ainda não há boatos aprovados.');
+      return;
+    }
+    // pop-up bloqueado: baixa a tela como arquivo (também serve para o OBS)
+    var url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = 'quadro-de-boatos.html';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('O navegador bloqueou a nova janela; a tela foi baixada como arquivo.');
+  }
+
   /* ===================== IMPORTAR / EXPORTAR ===================== */
   function exportJSON() {
     lastJob = collectImages().then(function (images) {
@@ -2760,6 +3270,13 @@
     if (!confirm('Apagar todas as facções e a crônica e começar um mundo novo? (Exporte antes se quiser guardar.)')) return;
     state = emptyState(); editingEntry = null; taggingEntry = null; resetUI(); lastJob = replaceImages({}); commit(); toast('Mundo novo criado.');
   });
+  $('rumorWeek').addEventListener('change', function (ev) { rumorWeekSel = Number(ev.target.value); renderRumorList(); });
+  $('rumorScope').addEventListener('change', function (ev) { rumorFilter.scope = ev.target.value; renderRumorList(); });
+  $('rumorStatus').addEventListener('change', function (ev) { rumorFilter.status = ev.target.value; renderRumorList(); });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.dataset && t.dataset.rumorGrade) { var r = findRumor(t.dataset.rumorGrade); if (r && validKey(RUMOR_GRADES, t.value)) { r.grade = t.value; commit(); } }
+  });
   $('threadQuick').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); quickThread(); } });
   $('staleWeeks').addEventListener('change', function (ev) {
     var v = Math.round(Number(ev.target.value));
@@ -2858,6 +3375,32 @@
         if (h2) { var linkedT = threadOfHook(h2.id); if (linkedT) threadForm(linkedT); else threadForm(null, threadFromHook(h2)); }
         break;
       case 'threadquick': quickThread(); break;
+      case 'rumorgen': generateRumors(Number($('rumorWeek').value)); break;
+      case 'rumorpaste': pasteRumorsForm(); break;
+      case 'rumornew': rumorForm(null); break;
+      case 'rumorphrases': phraseRumorsForm(b.dataset.id || ''); break;
+      case 'rumorbrief':
+        var rw = Number($('rumorWeek').value);
+        if (!getWeek(rw, false)) { toast('Nenhuma semana com acontecimentos para resumir.'); break; }
+        copyText(weekBrief(rw, { end: RUMOR_END, rumors: true }));
+        break;
+      case 'rumorplayers': openPlayersScreen(); break;
+      case 'rumorapprove': var ra = findRumor(b.dataset.rumor); if (ra) { ra.approved = !ra.approved; commit(); toast(ra.approved ? 'Boato aprovado.' : 'Boato voltou a pendente.'); } break;
+      case 'rumoredit': if (findRumor(b.dataset.rumor)) rumorForm(findRumor(b.dataset.rumor)); break;
+      case 'rumorreroll': rerollRumor(findRumor(b.dataset.rumor)); break;
+      case 'rumordrop':
+        var rd = findRumor(b.dataset.rumor);
+        if (rd) { state.rumors = state.rumors.filter(function (x) { return x.id !== rd.id; }); commit(); toast('Boato descartado.'); }
+        break;
+      case 'rumor2thread':
+        var rt = findRumor(b.dataset.rumor);
+        if (rt) {
+          if (rt.threadId && findThread(rt.threadId)) threadForm(findThread(rt.threadId));
+          else threadForm(null, { title: rt.text.length > 140 ? rt.text.slice(0, 137) + '…' : rt.text, type: 'pista',
+            description: 'Boato (' + labelOf(RUMOR_GRADES, rt.grade).toLowerCase() + ', só o mestre sabe): ' + rt.text + (rt.event ? '\nOrigem: ' + rt.event : ''),
+            factionId: rt.factionId, npcId: rt.npcId, regionId: rt.regionId, rumorId: rt.id });
+        }
+        break;
       case 'threadnew': threadForm(null); break;
       case 'threadopen': if (findThread(b.dataset.thread)) threadForm(findThread(b.dataset.thread)); break;
       case 'threadtouch': touchThread(findThread(b.dataset.thread)); break;
@@ -2867,6 +3410,7 @@
         if (td && confirm('Excluir o fio "' + td.title + '"?')) {
           state.threads = state.threads.filter(function (x) { return x.id !== td.id; });
           state.hooks.forEach(function (x) { if (x.threadId === td.id) x.threadId = ''; });
+          state.rumors.forEach(function (x) { if (x.threadId === td.id) x.threadId = ''; });
           commit(); toast('Fio excluído.');
         }
         break;
@@ -2933,6 +3477,9 @@
     generateHooks: function (n) { generateHooks(n); return clone(suggestions); },
     generateThreadHooks: function () { generateThreadHooks(); return clone(suggestions); },
     threadAge: function (id) { return threadAge(findThread(id)); },
+    generateRumors: function (n) { generateRumors(n); return clone(state.rumors); },
+    parseRumorLines: function (t) { return parseRumorLines(t); },
+    playersHTML: function (scope) { return playersHTML(playersRumors(scope)); },
     view: function () { var m = currentMap(); return m ? clone(mapView[m.id] || null) : null; },
     deleteFaction: function (id) { var n = deleteFaction(id); commit(); return n; },
     setState: function (s) { state = normalizeState(s); commit(); }
