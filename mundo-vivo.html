@@ -75,6 +75,36 @@
   #colNpcs { display: none; grid-column: 1 / -1; }
   main.tab-npcs #colNpcs { display: block; }
   main.tab-npcs #colFactions, main.tab-npcs #colChron { display: none; }
+  #colMap { display: none; grid-column: 1 / -1; }
+  main.tab-map #colMap { display: block; }
+  main.tab-map #colFactions, main.tab-map #colChron { display: none; }
+  .col > h2 button { text-transform: none; letter-spacing: 0; }
+  .section-gap { margin-top: 20px !important; }
+
+  .map-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .map-tools select { width: auto; min-width: 160px; flex: 1 1 180px; }
+  .map-tools button.on { border-color: var(--accent); color: var(--accent); background: rgba(217,173,82,.12); }
+  .map-viewport { position: relative; height: min(70vh, 720px); min-height: 320px; overflow: hidden; background: #0b0d11; border: 1px solid var(--line); border-radius: var(--radius); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .map-viewport.adding { cursor: crosshair; }
+  .map-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .map-stage img { width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; user-select: none; }
+  .markers { position: absolute; inset: 0; }
+  .marker { position: absolute; transform: translate(-50%, -100%) scale(var(--inv, 1)); transform-origin: 50% 100%; display: flex; flex-direction: column; align-items: center; cursor: pointer; touch-action: none; }
+  .marker svg { width: 28px; height: 36px; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+  .marker .mlabel { font-size: 12px; font-weight: 600; background: rgba(15,17,21,.88); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; margin-bottom: 2px; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .marker.dragging { opacity: .75; cursor: grabbing; }
+  .map-zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .map-zoom button { width: 40px; height: 40px; padding: 0; font-size: 18px; background: rgba(31,35,44,.92); }
+  .map-hint { position: absolute; left: 10px; top: 10px; right: 62px; background: rgba(217,173,82,.92); color: #1b1408; font-weight: 600; font-size: 13px; border-radius: 8px; padding: 6px 10px; pointer-events: none; }
+  .map-hint:empty { display: none; }
+  .map-missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--muted); }
+  .regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+  .region-row { display: flex; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+  .region-row:hover { border-color: #4a5160; }
+  .rdot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: 0 0 12px; box-shadow: 0 0 0 2px #0f1115, 0 0 0 3px var(--c); }
+  .rmain { display: flex; flex-direction: column; min-width: 0; }
+  .conquest-list { display: grid; gap: 8px; max-height: 300px; overflow-y: auto; }
+  .r-controle { background: rgba(217,173,82,.14); color: #e8c77f; }
 
   .npc-tools { display: grid; grid-template-columns: minmax(160px, 2fr) repeat(3, minmax(120px, 1fr)) auto auto; gap: 8px; margin-bottom: 12px; align-items: center; }
   .npcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
@@ -106,7 +136,7 @@
   .sheet-grid p { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; }
   .hist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
   .hist li { background: #12151b; border-left: 3px solid var(--c, #666); border-radius: 6px; padding: 6px 10px; font-size: 14px; }
-  .tabs button { flex: 1; }
+  .tabs button { flex: 1; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
   .tabs button.on { border-color: var(--accent); color: var(--accent); }
 
   main { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -242,6 +272,7 @@
     <button data-tab="factions" class="on"><span class="only-desk">Facções e crônica</span><span class="only-mob">Facções</span></button>
     <button data-tab="chron">Crônica</button>
     <button data-tab="npcs">NPCs <span id="npcCount"></span></button>
+    <button data-tab="map">Mapa</button>
   </nav>
 </header>
 
@@ -265,6 +296,21 @@
       <button data-act="npcquick">🎲 NPC rápido</button>
     </div>
     <div id="npcList" class="npcs"></div>
+  </section>
+  <section class="col" id="colMap">
+    <h2><span>Mapa</span></h2>
+    <div class="map-tools">
+      <select id="mapSelect" aria-label="Mapa atual"></select>
+      <button class="small" data-act="mapnew">＋ Novo mapa</button>
+      <button class="small" id="mapRename" data-act="maprename">Renomear</button>
+      <button class="small" id="mapImage" data-act="mapimage">Trocar imagem</button>
+      <button class="small danger" id="mapDelete" data-act="mapdelete">Excluir mapa</button>
+      <button class="small" id="mapAdd" data-act="mapadd">📍 Adicionar marcador</button>
+    </div>
+    <div id="mapArea"></div>
+    <h2 class="section-gap"><span>Regiões <span id="regionCount"></span></span><button class="small" data-act="regionnew">＋ Nova região</button></h2>
+    <div id="regionList" class="regions"></div>
+    <input type="file" id="mapFile" accept="image/png,image/jpeg,image/webp" class="hidden">
   </section>
 </main>
 
@@ -344,7 +390,7 @@
   };
   function pick(list) { return list[pickIndex(list.length)]; }
 
-  var TYPE_LABELS = { manual: 'Interferência', conclusao: 'Objetivo concluído', decisao: 'Decisão do mestre' };
+  var TYPE_LABELS = { manual: 'Interferência', conclusao: 'Objetivo concluído', decisao: 'Decisão do mestre', controle: 'Mudança de controle' };
 
   /* ===================== UTILITÁRIOS ===================== */
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -392,7 +438,28 @@
   }
 
   /* ===================== ESTADO ===================== */
-  function emptyState() { return { version: 2, week: 0, factions: [], chronicle: [], npcs: [], undo: null }; }
+  function emptyState() { return { version: 3, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], undo: null }; }
+
+  function normalizeMap(m) {
+    if (!m || typeof m !== 'object') throw new Error('Mapa inválido.');
+    var w = Math.round(Number(m.w)), h = Math.round(Number(m.h));
+    if (!m.imageId || !(w > 0) || !(h > 0)) throw new Error('Há um mapa sem imagem ou sem tamanho.');
+    return { id: String(m.id || uid()), name: String(m.name || '').trim() || 'Mapa', imageId: String(m.imageId), w: w, h: h };
+  }
+
+  function normalizeRegion(r) {
+    if (!r || typeof r !== 'object') throw new Error('Região inválida.');
+    var name = String(r.name || '').trim();
+    if (!name) throw new Error('Há uma região sem nome.');
+    var x = Number(r.x), y = Number(r.y);
+    var placed = !!r.mapId && r.x != null && r.y != null && isFinite(x) && isFinite(y);
+    return {
+      id: String(r.id || uid()), name: name,
+      description: String(r.description || ''), notes: String(r.notes || ''),
+      factionId: String(r.factionId || ''),
+      mapId: placed ? String(r.mapId) : '', x: placed ? clamp(x, 0, 1) : null, y: placed ? clamp(y, 0, 1) : null
+    };
+  }
 
   function normalizeNpc(n) {
     if (!n || typeof n !== 'object') throw new Error('NPC inválido.');
@@ -403,7 +470,7 @@
       id: String(n.id || uid()),
       name: name,
       factionId: str(n.factionId),
-      role: str(n.role), region: str(n.region), wants: str(n.wants), secret: str(n.secret),
+      role: str(n.role), regionId: str(n.regionId), wants: str(n.wants), secret: str(n.secret),
       speech: str(n.speech), notes: str(n.notes),
       attitude: validKey(ATTITUDES, n.attitude) ? n.attitude : 'neutro',
       status: validKey(STATUSES, n.status) ? n.status : 'vivo'
@@ -466,13 +533,40 @@
             after: e.after == null ? null : Number(e.after),
             size: e.size == null ? null : Number(e.size),
             text: String(e.text || ''),
-            npcIds: Array.isArray(e.npcIds) ? e.npcIds.map(String) : []
+            npcIds: Array.isArray(e.npcIds) ? e.npcIds.map(String) : [],
+            regionId: e.regionId ? String(e.regionId) : ''
           };
         }) : []
       };
     }) : [];
     // NPCs (backups antigos não têm esta lista: o mundo abre sem NPCs)
-    out.npcs = Array.isArray(s.npcs) ? s.npcs.map(normalizeNpc) : [];
+    // Mapas e regiões (backups antigos não têm: o mundo abre sem eles)
+    out.maps = Array.isArray(s.maps) ? s.maps.map(normalizeMap) : [];
+    var mids = {}, rids = {}, fidsR = {};
+    out.maps.forEach(function (m) { if (mids[m.id]) m.id = uid(); mids[m.id] = true; });
+    out.factions.forEach(function (f) { fidsR[f.id] = true; });
+    out.regions = Array.isArray(s.regions) ? s.regions.map(normalizeRegion) : [];
+    out.regions.forEach(function (r) {
+      if (rids[r.id]) r.id = uid();
+      rids[r.id] = true;
+      if (!fidsR[r.factionId]) r.factionId = '';
+      if (!mids[r.mapId]) { r.mapId = ''; r.x = null; r.y = null; }
+    });
+    // NPCs. A região em texto livre (versões antigas) vira uma região da lista, sem perder o texto.
+    out.npcs = Array.isArray(s.npcs) ? s.npcs.map(function (raw) {
+      var n = normalizeNpc(raw);
+      if (!rids[n.regionId]) {
+        n.regionId = '';
+        var txt = String((raw && raw.region) || '').trim();
+        if (txt) {
+          var key = txt.toLocaleLowerCase('pt-BR'), hit = null;
+          out.regions.forEach(function (r) { if (!hit && r.name.toLocaleLowerCase('pt-BR') === key) hit = r; });
+          if (!hit) { hit = normalizeRegion({ name: txt }); out.regions.push(hit); rids[hit.id] = true; }
+          n.regionId = hit.id;
+        }
+      }
+      return n;
+    }) : [];
     var nids = {}, fids = {};
     out.npcs.forEach(function (n) { if (nids[n.id]) n.id = uid(); nids[n.id] = true; });
     out.factions.forEach(function (f) { fids[f.id] = true; });
@@ -486,6 +580,8 @@
   }
 
   var state = load();
+  var conquestQueue = []; // facções que concluíram objetivo e ainda não responderam "tomou alguma região?"
+  var lastJob = Promise.resolve(); // última tarefa assíncrona (imagens), usada nos testes
 
   function load() {
     try {
@@ -498,7 +594,7 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     catch (e) { toast('Não foi possível salvar no navegador (localStorage indisponível).'); }
   }
-  function commit() { save(); render(); }
+  function commit() { save(); render(); setTimeout(processConquests, 0); }
 
   function findFaction(id) { for (var i = 0; i < state.factions.length; i++) if (state.factions[i].id === id) return state.factions[i]; return null; }
   function findNpc(id) { for (var i = 0; i < state.npcs.length; i++) if (state.npcs[i].id === id) return state.npcs[i]; return null; }
@@ -514,6 +610,8 @@
     return out.sort(function (a, b) { return b.week.week - a.week.week; });
   }
   function deleteFaction(id) {
+    var gone = findFaction(id);
+    if (gone) state.regions.forEach(function (r) { if (r.factionId === id) setControl(r, '', state.week + 1, 'a facção ' + gone.name + ' foi excluída'); });
     state.factions = state.factions.filter(function (x) { return x.id !== id; });
     var n = 0;
     state.npcs.forEach(function (npc) { if (npc.factionId === id) { npc.factionId = ''; n++; } });
@@ -532,7 +630,7 @@
     return w;
   }
   function baseEntry(f, type) {
-    return { id: uid(), type: type, factionId: f.id, name: f.name, color: f.color, roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: f.clockSize, text: '', npcIds: [] };
+    return { id: uid(), type: type, factionId: f.id, name: f.name, color: f.color, roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: f.clockSize, text: '', npcIds: [], regionId: '' };
   }
   // Interferências e decisões entram na semana em andamento (a próxima a ser rolada).
   function logPending(entry) { getWeek(state.week + 1, true).entries.push(entry); }
@@ -540,6 +638,7 @@
   function markCompletion(f, weekNum, bucket) {
     f.pendingCompletion = true;
     f.completed.push({ objective: f.objective, week: weekNum });
+    conquestQueue.push({ factionId: f.id, week: weekNum });
     var e = baseEntry(f, 'conclusao');
     e.text = f.name + ' concluiu seu objetivo: ' + (f.objective || '(sem objetivo definido)') + '.';
     bucket.entries.push(e);
@@ -555,7 +654,9 @@
     var eligible = eligibleFactions();
     if (!eligible.length) return null;
 
-    var snapshot = JSON.stringify({ week: state.week, factions: state.factions, chronicle: state.chronicle });
+    var control = {};
+    state.regions.forEach(function (r) { control[r.id] = r.factionId; });
+    var snapshot = JSON.stringify({ week: state.week, factions: state.factions, chronicle: state.chronicle, control: control });
     state.week += 1;
     var bucket = getWeek(state.week, true);
     bucket.rolled = true;
@@ -585,6 +686,11 @@
     state.week = snap.week;
     state.factions = snap.factions;
     state.chronicle = snap.chronicle;
+    // controle das regiões volta ao que era antes da semana (regiões criadas depois ficam como estão)
+    if (snap.control) state.regions.forEach(function (r) {
+      if (Object.prototype.hasOwnProperty.call(snap.control, r.id)) r.factionId = findFaction(snap.control[r.id]) ? snap.control[r.id] : '';
+    });
+    conquestQueue = [];
     // os NPCs não fazem parte do instantâneo: só limpamos marcações de NPCs excluídos depois
     state.chronicle.forEach(function (w) { w.entries.forEach(function (e) {
       e.npcIds = (e.npcIds || []).filter(function (id) { return !!findNpc(id); });
@@ -677,8 +783,20 @@
       [3, { name: 'Madame Rurika Mão-Cinza', role: 'Baronesa química', region: 'Zaun, Distrito das Fossas', wants: 'Controlar os elevadores entre Zaun e Piltover.', secret: 'Está morrendo pelos vapores químicos e procura uma cura em Piltover.', speech: 'Rouca, ri entre tosses, chama todos de "querido".', attitude: 'neutro', status: 'vivo', notes: '' }],
       [3, { name: 'Bix Faísca', role: 'Contrabandista de químicos', region: 'Elevadores de Zaun', wants: 'Juntar dinheiro e fugir para Piltover.', secret: 'É informante dos Executores.', speech: 'Gírias de Zaun e muitos palavrões criativos.', attitude: 'amigavel', status: 'preso', notes: 'Preso numa batida dos Executores na semana passada.' }]
     ];
-    s.npcs = npcData.map(function (p) { p[1].factionId = s.factions[p[0]].id; return normalizeNpc(p[1]); });
-    return s;
+    s.npcs = npcData.map(function (p) { p[1].factionId = s.factions[p[0]].id; return p[1]; });
+    var F = s.factions;
+    s.regions = [
+      { name: 'Fronteira de Demacia', description: 'Planícies e fortes disputados entre Noxus e Demacia.', factionId: '' },
+      { name: 'Acampamento noxiano', description: 'Base avançada das legiões, cercada de paliçadas e estandartes vermelhos.', factionId: F[0].id },
+      { name: 'Cidade Imortal', description: 'A capital de Noxus, erguida sobre ruínas de um império antigo.', factionId: F[0].id },
+      { name: 'Catacumbas da Cidade Imortal', description: 'Túneis sob a capital onde a Rosa Negra se reúne em segredo.', factionId: F[1].id },
+      { name: 'Florestas de Demacia', description: 'Matas densas onde magos foragidos se escondem.', factionId: '' },
+      { name: 'Grande Cidade de Demacia', description: 'Capital branca e dourada, sede dos Caçadores de Magos.', factionId: F[2].id },
+      { name: 'Zaun, Distrito das Fossas', description: 'Bairros afundados na névoa química.', factionId: F[3].id },
+      { name: 'Elevadores de Zaun', description: 'Os grandes elevadores que ligam Zaun a Piltover.', factionId: '' }
+    ];
+    // normalizeState liga a região em texto de cada NPC à região da lista
+    return normalizeState(s);
   }
 
   /* ===================== RENDERIZAÇÃO ===================== */
@@ -742,7 +860,7 @@
         '<div class="info"><div class="label">Objetivo</div><p>' + (f.objective ? esc(f.objective) : '<span class="hint">Sem objetivo</span>') + '</p>' +
         '<div class="str">Força <span class="pips">' + pips + '</span> (' + f.strength + ')</div></div></div>' +
       banner +
-      npcChips(npcsOf(f.id), 'NPCs: ') +
+      npcChips(npcsOf(f.id), 'NPCs: ') + regionChips(regionsOf(f.id)) +
       '<details><summary>Descrição e histórico</summary>' + desc + hist + '</details>' +
       '<div class="actions">' + closedBtns +
         '<button class="small" data-act="edit" data-id="' + f.id + '">Editar</button>' +
@@ -839,7 +957,7 @@
 
   function npcCard(n) {
     var f = findFaction(n.factionId);
-    var sub = [n.role, n.region].filter(Boolean).map(esc).join(' · ');
+    var sub = [n.role, regionName(n.regionId)].filter(Boolean).map(esc).join(' · ');
     return '<article class="npc-card' + (n.status === 'morto' ? ' dead' : '') + '" style="--c:' + esc(f ? f.color : '#555') + '" data-act="npcopen" data-npc="' + n.id + '">' +
       '<div class="card-head"><h3>' + esc(n.name) + '</h3></div>' +
       '<div class="npc-sub">' + (f ? esc(f.name) : 'Sem facção') + (sub ? ' — ' + sub : '') + '</div>' +
@@ -875,7 +993,7 @@
     renderNpcList();
   }
 
-  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); }
+  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); }
 
   /* ===================== RESUMO / CÓPIA ===================== */
   function weekSummary(n) {
@@ -914,7 +1032,7 @@
   }
 
   /* ===================== MODAIS ===================== */
-  function closeModal() { $('modalRoot').innerHTML = ''; }
+  function closeModal() { $('modalRoot').innerHTML = ''; setTimeout(processConquests, 0); }
   function openModal(title, bodyHTML, onSubmit, submitLabel) {
     $('modalRoot').innerHTML =
       '<div class="overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
@@ -1055,7 +1173,9 @@
       '<div class="grid2"><label class="field"><span>Nome *</span><input type="text" name="name" maxlength="80" value="' + v('name') + '"></label>' +
       '<label class="field"><span>Facção</span><select name="factionId">' + opts(factionOptions('Sem facção'), d.factionId || '') + '</select></label></div>' +
       '<div class="grid2"><label class="field"><span>Cargo</span><input type="text" name="role" maxlength="80" value="' + v('role') + '"></label>' +
-      '<label class="field"><span>Região</span><input type="text" name="region" maxlength="80" value="' + v('region') + '"></label></div>' +
+      '<label class="field"><span>Região</span><input type="text" name="region" maxlength="80" list="regionNames" autocomplete="off" value="' + esc(regionName(d.regionId)) + '"></label></div>' +
+      '<datalist id="regionNames">' + state.regions.map(function (r) { return '<option value="' + esc(r.name) + '">'; }).join('') + '</datalist>' +
+      '<p class="hint" style="margin-top:-6px">Escolha uma região da lista ou digite um nome novo para criá-la.</p>' +
       '<div class="grid2"><label class="field"><span>Atitude com o grupo</span><select name="attitude">' + opts(ATTITUDES, d.attitude || 'neutro') + '</select></label>' +
       '<label class="field"><span>Status</span><select name="status">' + opts(STATUSES, d.status || 'vivo') + '</select></label></div>' +
       '<label class="field"><span>O que quer</span><textarea name="wants" rows="2">' + v('wants') + '</textarea></label>' +
@@ -1067,6 +1187,8 @@
       var data = {};
       ['name', 'factionId', 'role', 'region', 'attitude', 'status', 'wants', 'speech', 'secret', 'notes'].forEach(function (k) { data[k] = String(fd.get(k) || '').trim(); });
       if (!data.name) return 'Dê um nome ao NPC.';
+      data.regionId = data.region ? findOrCreateRegion(data.region).id : '';
+      delete data.region;
       if (isNew) {
         var created = normalizeNpc(data);
         state.npcs.push(created);
@@ -1099,7 +1221,7 @@
       '<div class="npc-badges"><span class="badge" style="color:' + esc(f ? f.color : 'var(--muted)') + '">' + (f ? esc(f.name) : 'Sem facção') + '</span>' +
         '<span class="badge att-' + esc(n.attitude) + '">' + esc(labelOf(ATTITUDES, n.attitude)) + '</span>' +
         '<span class="badge st-' + esc(n.status) + '">' + esc(labelOf(STATUSES, n.status)) + '</span></div>' +
-      '<div class="sheet-grid">' + fld('Cargo', n.role) + fld('Região', n.region) + fld('O que quer', n.wants, true) + fld('Jeito de falar', n.speech, true) +
+      '<div class="sheet-grid">' + fld('Cargo', n.role) + fld('Região', regionName(n.regionId)) + fld('O que quer', n.wants, true) + fld('Jeito de falar', n.speech, true) +
         '<div class="full"><div class="label">Segredo</div><div data-secret-box style="display:grid;gap:6px;justify-items:start;margin-top:2px"></div></div>' +
         fld('Anotações', n.notes, true) + '</div>' +
       '<div><div class="label">Histórico na crônica (' + hist.length + ')</div>' +
@@ -1121,9 +1243,526 @@
     });
   }
 
+  /* ===================== REGIÕES ===================== */
+  function findRegion(id) { for (var i = 0; i < state.regions.length; i++) if (state.regions[i].id === id) return state.regions[i]; return null; }
+  function findMap(id) { for (var i = 0; i < state.maps.length; i++) if (state.maps[i].id === id) return state.maps[i]; return null; }
+  function regionName(id) { var r = id ? findRegion(id) : null; return r ? r.name : ''; }
+  function regionsOf(factionId) { return state.regions.filter(function (r) { return r.factionId === factionId; }); }
+  function byName(a, b) { return a.name.localeCompare(b.name, 'pt-BR'); }
+  function findOrCreateRegion(name) {
+    var key = name.trim().toLocaleLowerCase('pt-BR');
+    for (var i = 0; i < state.regions.length; i++) if (state.regions[i].name.toLocaleLowerCase('pt-BR') === key) return state.regions[i];
+    var r = normalizeRegion({ name: name.trim() });
+    state.regions.push(r);
+    return r;
+  }
+  function regionColor(r) { var f = findFaction(r.factionId); return f ? f.color : '#8a8f99'; }
+
+  // Muda o controle de uma região e registra na crônica da semana indicada.
+  function setControl(r, fid, weekNum, reason) {
+    fid = fid || '';
+    if (r.factionId === fid) return false;
+    var old = findFaction(r.factionId), nf = fid ? findFaction(fid) : null;
+    r.factionId = nf ? nf.id : '';
+    var e = { id: uid(), type: 'controle', factionId: nf ? nf.id : '', name: nf ? nf.name : r.name, color: nf ? nf.color : '#8a8f99',
+      roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: null, text: '', npcIds: [], regionId: r.id };
+    e.text = (nf ? nf.name + ' toma o controle de ' + r.name : r.name + ' fica sem controle') +
+      (old ? ' (antes: ' + old.name + ')' : '') + (reason ? ' — ' + reason + '.' : '.');
+    getWeek(weekNum, true).entries.push(e);
+    return true;
+  }
+
+  function deleteRegion(id) {
+    state.regions = state.regions.filter(function (r) { return r.id !== id; });
+    state.npcs.forEach(function (n) { if (n.regionId === id) n.regionId = ''; });
+  }
+
+  function regionChips(list) {
+    if (!list.length) return '';
+    return '<div class="chips"><span class="label" style="align-self:center">Regiões: </span>' + list.slice().sort(byName).map(function (r) {
+      return '<button type="button" class="chip" style="--c:' + esc(regionColor(r)) + '" data-act="regionopen" data-region="' + r.id + '">📍 ' + esc(r.name) + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function regionForm(r, pos) {
+    var isNew = !r, d = r || {};
+    var body =
+      '<label class="field"><span>Nome *</span><input type="text" name="name" maxlength="80" value="' + esc(d.name || '') + '"></label>' +
+      '<label class="field"><span>Facção controladora</span><select name="factionId">' +
+        factionOptions('Sem controle').map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === (d.factionId || '') ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') +
+      '</select></label>' +
+      '<label class="field"><span>Descrição</span><textarea name="description" rows="3">' + esc(d.description || '') + '</textarea></label>' +
+      '<label class="field"><span>Anotações</span><textarea name="notes" rows="3">' + esc(d.notes || '') + '</textarea></label>' +
+      (isNew ? '' : '<p class="hint">Mudar a facção controladora registra a mudança na crônica.</p>');
+    openModal(isNew ? 'Nova região' : 'Editar região', body, function (form) {
+      var el = form.elements;
+      var name = el['name'].value.trim();
+      if (!name) return 'Dê um nome à região.';
+      var fid = el['factionId'].value;
+      if (isNew) {
+        state.regions.push(normalizeRegion({ name: name, factionId: fid, description: el['description'].value.trim(), notes: el['notes'].value.trim(),
+          mapId: pos ? pos.mapId : '', x: pos ? pos.x : null, y: pos ? pos.y : null }));
+        toast('Região criada.');
+      } else {
+        var t = findRegion(r.id);
+        t.name = name; t.description = el['description'].value.trim(); t.notes = el['notes'].value.trim();
+        if (setControl(t, fid, state.week + 1, 'decisão do mestre')) toast('Região atualizada; mudança de controle registrada na crônica.');
+        else toast('Região atualizada.');
+      }
+      commit();
+    }, isNew ? 'Criar região' : 'Salvar');
+  }
+
+  function regionSheet(id) {
+    var r = findRegion(id);
+    if (!r) return;
+    var f = findFaction(r.factionId), m = findMap(r.mapId);
+    var npcs = state.npcs.filter(function (n) { return n.regionId === r.id; }).sort(byName);
+    function txt(label, val) { return '<div class="full"><div class="label">' + label + '</div><p>' + (val ? esc(val) : '<span class="hint">—</span>') + '</p></div>'; }
+    var body =
+      '<div class="npc-badges"><span class="badge" style="color:' + esc(f ? f.color : 'var(--muted)') + ';border-color:' + esc(f ? f.color : 'var(--line)') + '">' +
+        (f ? 'Controlada por ' + esc(f.name) : 'Sem controle') + '</span>' +
+        '<span class="badge">' + (m ? '📍 ' + esc(m.name) : 'Fora do mapa') + '</span></div>' +
+      '<div class="sheet-grid">' + txt('Descrição', r.description) + txt('Anotações', r.notes) + '</div>' +
+      '<div><div class="label">NPCs nesta região (' + npcs.length + ')</div>' +
+        (npcs.length ? '<div style="margin-top:4px">' + npcChips(npcs) + '</div>' : '<p class="hint">Nenhum NPC. Defina a região na ficha do NPC.</p>') + '</div>';
+    var form = openModal(r.name, body, null, 'Fechar');
+    form.addEventListener('click', function (ev) {
+      var c = ev.target.closest('[data-act=npcopen]');
+      if (c) { ev.preventDefault(); closeModal(); npcSheet(c.dataset.npc); }
+    });
+    var foot = form.querySelector('.modal-foot');
+    foot.style.justifyContent = 'space-between';
+    foot.insertAdjacentHTML('afterbegin',
+      '<button type="button" class="danger" data-del>Excluir</button><button type="button" data-ed>Editar</button>' +
+      (state.maps.length ? '<button type="button" data-place>' + (m ? 'Reposicionar' : 'Posicionar no mapa') + '</button>' : ''));
+    foot.querySelector('[data-ed]').addEventListener('click', function () { closeModal(); regionForm(r, null); });
+    foot.querySelector('[data-del]').addEventListener('click', function () {
+      if (!confirm('Excluir a região "' + r.name + '"?' + (npcs.length ? '\n\nOs ' + npcs.length + ' NPC(s) dela não serão apagados: ficarão sem região.' : ''))) return;
+      deleteRegion(r.id); closeModal(); commit(); toast('Região excluída.');
+    });
+    var pl = foot.querySelector('[data-place]');
+    if (pl) pl.addEventListener('click', function () {
+      if (r.mapId && findMap(r.mapId)) currentMapId = r.mapId;
+      placingRegionId = r.id; addMode = false;
+      closeModal(); setTab('map'); renderMapTab();
+      toast('Clique no mapa para posicionar "' + r.name + '".');
+    });
+  }
+
+  function renderRegionList() {
+    var list = state.regions.slice().sort(byName);
+    $('regionCount').textContent = list.length ? '(' + list.length + ')' : '';
+    $('regionList').innerHTML = list.length ? list.map(function (r) {
+      var f = findFaction(r.factionId), m = findMap(r.mapId);
+      var nn = state.npcs.filter(function (n) { return n.regionId === r.id; }).length;
+      return '<div class="region-row" style="--c:' + esc(regionColor(r)) + '" data-act="regionopen" data-region="' + r.id + '">' +
+        '<span class="rdot"></span><div class="rmain"><b>' + esc(r.name) + '</b>' +
+        '<span class="npc-sub">' + (f ? esc(f.name) : 'Sem controle') + ' · ' + (m ? '📍 ' + esc(m.name) : 'fora do mapa') +
+        (nn ? ' · ' + nn + ' NPC' + (nn === 1 ? '' : 's') : '') + '</span></div></div>';
+    }).join('') : '<div class="empty">Nenhuma região ainda. Crie em <b>＋ Nova região</b> ou, com um mapa enviado, use <b>📍 Adicionar marcador</b>.</div>';
+  }
+
+  /* ===================== IMAGENS (IndexedDB) ===================== */
+  var IMG = (function () {
+    var DB = 'mundoVivo.imagens', STORE = 'imagens', dbp = null, mem = {};
+    function open() {
+      if (dbp) return dbp;
+      dbp = new Promise(function (res) {
+        try {
+          var rq = indexedDB.open(DB, 1);
+          rq.onupgradeneeded = function () { rq.result.createObjectStore(STORE); };
+          rq.onsuccess = function () { res(rq.result); };
+          rq.onerror = function () { res(null); };
+        } catch (e) { res(null); }
+      }).then(function (db) {
+        if (!db) toast('Este navegador não permite guardar imagens (IndexedDB indisponível). Os mapas valem só até fechar a página.');
+        return db;
+      });
+      return dbp;
+    }
+    function run(mode, fn) {
+      return open().then(function (db) {
+        if (!db) return fn(null);
+        return new Promise(function (res, rej) {
+          var t = db.transaction(STORE, mode), rq = fn(t.objectStore(STORE));
+          t.oncomplete = function () { res(rq ? rq.result : undefined); };
+          t.onerror = t.onabort = function () { rej(t.error || new Error('Falha no IndexedDB.')); };
+        });
+      });
+    }
+    return {
+      put: function (id, rec) { return run('readwrite', function (st) { if (!st) { mem[id] = rec; return null; } return st.put(rec, id); }); },
+      get: function (id) { return run('readonly', function (st) { if (!st) return { result: mem[id] }; return st.get(id); }).then(function (r) { return r || null; }); },
+      del: function (id) { return run('readwrite', function (st) { if (!st) { delete mem[id]; return null; } return st.delete(id); }); },
+      clear: function () { return run('readwrite', function (st) { if (!st) { mem = {}; return null; } return st.clear(); }); }
+    };
+  })();
+
+  var imgURL = {};
+  function imageURL(id) {
+    if (imgURL[id]) return Promise.resolve(imgURL[id]);
+    return IMG.get(id).then(function (rec) {
+      if (!rec) return null;
+      imgURL[id] = URL.createObjectURL(new Blob([rec.data], { type: rec.type }));
+      return imgURL[id];
+    });
+  }
+  function forgetURL(id) { if (imgURL[id]) { URL.revokeObjectURL(imgURL[id]); delete imgURL[id]; } }
+  function replaceImages(images) {
+    Object.keys(imgURL).forEach(forgetURL);
+    return IMG.clear().then(function () {
+      return Promise.all(Object.keys(images).map(function (id) { return IMG.put(id, images[id]); }));
+    });
+  }
+  function collectImages() {
+    var out = {};
+    return Promise.all(state.maps.map(function (m) {
+      return IMG.get(m.imageId).then(function (rec) {
+        if (!rec) return;
+        return new Promise(function (res, rej) {
+          var fr = new FileReader();
+          fr.onload = function () { out[m.imageId] = fr.result; res(); };
+          fr.onerror = function () { rej(new Error('Não foi possível ler a imagem do mapa ' + m.name + '.')); };
+          fr.readAsDataURL(new Blob([rec.data], { type: rec.type }));
+        });
+      });
+    })).then(function () { return out; });
+  }
+  function dataURLToRec(u) {
+    var m = /^data:(image\/(?:png|jpeg|webp));base64,/.exec(u);
+    if (!m) return null;
+    var bin;
+    try { bin = atob(u.slice(m[0].length).replace(/\s/g, '')); } catch (e) { return null; }
+    var buf = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return { type: m[1], data: buf.buffer };
+  }
+
+  var MAX_SIDE = 4096;
+  var IMG_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+  // Lê o arquivo, reduz se passar de 4096 px no maior lado e devolve { type, data, w, h }.
+  function processImage(file) {
+    return new Promise(function (res, rej) {
+      var type = file.type;
+      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(type) < 0) type = IMG_TYPES[(file.name.split('.').pop() || '').toLowerCase()] || '';
+      if (!type) return rej(new Error('Formato não suportado. Use PNG, JPG ou WebP.'));
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        function done(blob, W, H, resized) {
+          URL.revokeObjectURL(url);
+          blob.arrayBuffer().then(function (buf) {
+            res({ type: blob.type || type, data: buf, w: W, h: H, resized: resized, origW: w, origH: h });
+          }, rej);
+        }
+        if (!w || !h) { URL.revokeObjectURL(url); return rej(new Error('Imagem vazia.')); }
+        if (Math.max(w, h) <= MAX_SIDE) return done(file, w, h, false);
+        var k = MAX_SIDE / Math.max(w, h), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+        var c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, W, H);
+        var outType = type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+        c.toBlob(function (b) {
+          if (b && b.type === outType) return done(b, W, H, true);
+          c.toBlob(function (b2) {
+            if (!b2) { URL.revokeObjectURL(url); return rej(new Error('Não foi possível reduzir a imagem.')); }
+            done(b2, W, H, true);
+          }, 'image/png');
+        }, outType, 0.92);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('Não foi possível abrir a imagem.')); };
+      img.src = url;
+    });
+  }
+
+  /* ===================== MAPAS ===================== */
+  var currentMapId = '';
+  var mapView = {};          // mapId -> { s, tx, ty, fit, touched }
+  var addMode = false;       // "Adicionar marcador"
+  var placingRegionId = null; // região esperando um clique no mapa
+  function currentMap() { return findMap(currentMapId) || state.maps[0] || null; }
+  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; }
+
+  function pickImageFile() {
+    return new Promise(function (res) {
+      var inp = $('mapFile');
+      inp.value = '';
+      inp.onchange = function () { res(inp.files[0] || null); };
+      inp.click();
+    });
+  }
+
+  function addMapFromFile(name, file, existing) {
+    toast('Processando imagem…');
+    return processImage(file).then(function (rec) {
+      var id = 'img_' + uid();
+      return IMG.put(id, { type: rec.type, data: rec.data, w: rec.w, h: rec.h }).then(function () {
+        if (existing) {
+          var old = existing.imageId;
+          existing.imageId = id; existing.w = rec.w; existing.h = rec.h;
+          delete mapView[existing.id];
+          IMG.del(old); forgetURL(old);
+        } else {
+          var m = { id: uid(), name: name, imageId: id, w: rec.w, h: rec.h };
+          state.maps.push(m);
+          currentMapId = m.id;
+        }
+        commit();
+        refreshView();
+        toast(rec.resized
+          ? 'Imagem reduzida de ' + rec.origW + '×' + rec.origH + ' para ' + rec.w + '×' + rec.h + ' px e salva.'
+          : 'Mapa salvo (' + rec.w + '×' + rec.h + ' px).');
+      });
+    }).catch(function (e) { toast('Erro: ' + e.message); });
+  }
+
+  function mapForm() {
+    var body =
+      '<label class="field"><span>Nome do mapa *</span><input type="text" name="mapname" maxlength="80" value="' + esc('Mapa ' + (state.maps.length + 1)) + '"></label>' +
+      '<label class="field"><span>Imagem (PNG, JPG ou WebP)</span><input type="file" name="file" accept="image/png,image/jpeg,image/webp"></label>' +
+      '<p class="hint">Imagens com mais de 4096 px no maior lado são reduzidas automaticamente. A imagem fica guardada neste navegador e entra no backup JSON.</p>';
+    openModal('Novo mapa', body, function (form) {
+      var name = form.elements['mapname'].value.trim(), file = form.elements['file'].files[0];
+      if (!name) return 'Dê um nome ao mapa.';
+      if (!file) return 'Escolha uma imagem.';
+      lastJob = addMapFromFile(name, file, null);
+      setTab('map');
+    }, 'Enviar mapa');
+  }
+
+  function mapRenameForm(m) {
+    openModal('Renomear mapa', '<label class="field"><span>Nome *</span><input type="text" name="mapname" maxlength="80" value="' + esc(m.name) + '"></label>', function (form) {
+      var name = form.elements['mapname'].value.trim();
+      if (!name) return 'Dê um nome ao mapa.';
+      m.name = name; commit(); toast('Mapa renomeado.');
+    }, 'Salvar');
+  }
+
+  function deleteMap(m) {
+    var on = state.regions.filter(function (r) { return r.mapId === m.id; });
+    if (!confirm('Excluir o mapa "' + m.name + '"? A imagem será apagada deste navegador.' +
+      (on.length ? '\n\nAs ' + on.length + ' região(ões) marcadas nele não serão apagadas: continuam na lista, fora do mapa.' : ''))) return;
+    on.forEach(function (r) { r.mapId = ''; r.x = null; r.y = null; });
+    state.maps = state.maps.filter(function (x) { return x.id !== m.id; });
+    delete mapView[m.id];
+    IMG.del(m.imageId); forgetURL(m.imageId);
+    currentMapId = ''; placingRegionId = null;
+    if (!state.maps.length) addMode = false;
+    commit(); toast('Mapa excluído.');
+  }
+
+  var PIN = '<svg viewBox="0 0 28 36" aria-hidden="true"><path d="M14 35C14 35 2 21 2 13a12 12 0 0 1 24 0c0 8-12 22-12 22z" fill="var(--c)" stroke="#0f1115" stroke-width="2"/><circle cx="14" cy="13" r="4.5" fill="#0f1115"/></svg>';
+  function markerHTML(r) {
+    var f = findFaction(r.factionId);
+    return '<div class="marker" data-region="' + r.id + '" style="left:' + (r.x * 100) + '%;top:' + (r.y * 100) + '%;--c:' + esc(regionColor(r)) + '" title="' +
+      esc(r.name + ' — ' + (f ? f.name : 'sem controle')) + '"><span class="mlabel">' + esc(r.name) + '</span>' + PIN + '</div>';
+  }
+
+  function renderMapTab() {
+    var m = currentMap();
+    currentMapId = m ? m.id : '';
+    var sel = $('mapSelect');
+    sel.innerHTML = state.maps.length ? state.maps.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') : '<option value="">Nenhum mapa</option>';
+    sel.value = currentMapId;
+    sel.disabled = !state.maps.length;
+    ['mapRename', 'mapImage', 'mapDelete', 'mapAdd'].forEach(function (id) { $(id).disabled = !m; });
+    $('mapAdd').classList.toggle('on', addMode && !!m);
+    $('mapAdd').textContent = addMode && m ? '📍 Adicionando… (clique para sair)' : '📍 Adicionar marcador';
+    renderMapArea();
+    renderRegionList();
+  }
+
+  function renderMapArea() {
+    var m = currentMap(), area = $('mapArea');
+    if (!m) {
+      area.innerHTML = '<div class="empty">Nenhum mapa enviado. Envie sua imagem (PNG, JPG ou WebP) em <b>＋ Novo mapa</b>.<br>Enquanto isso, as regiões ficam na lista abaixo.</div>';
+      return;
+    }
+    var vp = area.querySelector('.map-viewport');
+    if (!vp || vp.dataset.map !== m.id || vp.dataset.img !== m.imageId) {
+      area.innerHTML = '<div class="map-viewport" data-map="' + m.id + '" data-img="' + esc(m.imageId) + '">' +
+        '<div class="map-stage" style="width:' + m.w + 'px;height:' + m.h + 'px"><img alt="' + esc(m.name) + '" draggable="false"><div class="markers"></div></div>' +
+        '<div class="map-hint"></div>' +
+        '<div class="map-zoom"><button type="button" data-act="zoomin" aria-label="Aproximar">＋</button><button type="button" data-act="zoomout" aria-label="Afastar">−</button>' +
+        '<button type="button" data-act="zoomfit" aria-label="Ajustar à tela" title="Ajustar à tela">⤢</button></div></div>';
+      vp = area.querySelector('.map-viewport');
+      bindViewport(vp);
+      var imageId = m.imageId;
+      imageURL(imageId).then(function (url) {
+        if (vp.dataset.img !== imageId) return;
+        if (url) vp.querySelector('img').src = url;
+        else vp.insertAdjacentHTML('beforeend', '<div class="map-missing">A imagem deste mapa não está neste navegador.<br>Use "Trocar imagem" ou importe um backup que a contenha.</div>');
+      });
+    }
+    vp.classList.toggle('adding', addMode || !!placingRegionId);
+    var pr = placingRegionId ? findRegion(placingRegionId) : null;
+    vp.querySelector('.map-hint').textContent = pr ? 'Clique no mapa para posicionar "' + pr.name + '"' : (addMode ? 'Clique no mapa para criar uma região' : '');
+    vp.querySelector('.markers').innerHTML = state.regions.filter(function (r) { return r.mapId === m.id; }).map(markerHTML).join('');
+    applyView(vp, m);
+  }
+
+  function viewOf(m, vp) {
+    var W = vp.clientWidth, H = vp.clientHeight, v = mapView[m.id];
+    if (!W || !H) return null; // aba escondida: ajusta quando aparecer
+    if (!v) {
+      var fit = Math.min(W / m.w, H / m.h);
+      v = mapView[m.id] = { s: fit, tx: (W - m.w * fit) / 2, ty: (H - m.h * fit) / 2, fit: fit, touched: false };
+    }
+    return v;
+  }
+  function applyView(vp, m) {
+    var v = viewOf(m, vp);
+    if (!v) return;
+    var st = vp.querySelector('.map-stage');
+    st.style.transform = 'translate(' + v.tx + 'px,' + v.ty + 'px) scale(' + v.s + ')';
+    st.style.setProperty('--inv', String(1 / v.s));
+  }
+  function refreshView(onResize) {
+    var m = currentMap(), vp = document.querySelector('#mapArea .map-viewport');
+    if (!m || !vp) return;
+    var v = mapView[m.id];
+    if (v && onResize === true && !v.touched) delete mapView[m.id];
+    applyView(vp, m);
+  }
+  function zoomAt(vp, m, k, px, py) {
+    var v = viewOf(m, vp);
+    if (!v) return;
+    var ns = clamp(v.s * k, v.fit * 0.5, Math.max(v.fit * 16, 4));
+    v.tx = px - (px - v.tx) * (ns / v.s);
+    v.ty = py - (py - v.ty) * (ns / v.s);
+    v.s = ns; v.touched = true;
+    applyView(vp, m);
+  }
+  function zoomButton(act) {
+    var m = currentMap(), vp = document.querySelector('#mapArea .map-viewport');
+    if (!m || !vp) return;
+    if (act === 'zoomfit') { delete mapView[m.id]; applyView(vp, m); return; }
+    zoomAt(vp, m, act === 'zoomin' ? 1.4 : 1 / 1.4, vp.clientWidth / 2, vp.clientHeight / 2);
+  }
+
+  // Ponto da tela -> posição relativa na imagem (0 a 1), válida em qualquer zoom.
+  function relPoint(vp, clientX, clientY) {
+    var r = vp.querySelector('.map-stage').getBoundingClientRect();
+    return { x: (clientX - r.left) / r.width, y: (clientY - r.top) / r.height };
+  }
+
+  function mapClick(q) {
+    var m = currentMap();
+    if (!m || q.x < 0 || q.x > 1 || q.y < 0 || q.y > 1) return;
+    if (placingRegionId) {
+      var r = findRegion(placingRegionId);
+      placingRegionId = null;
+      if (r) { r.mapId = m.id; r.x = q.x; r.y = q.y; commit(); toast('"' + r.name + '" posicionada no mapa.'); }
+      else renderMapTab();
+      return;
+    }
+    if (addMode) regionForm(null, { mapId: m.id, x: q.x, y: q.y });
+  }
+
+  function bindViewport(vp) {
+    var pts = {}, drag = null, pinch = null;
+    function pinchInfo() {
+      var a = Object.keys(pts).map(function (k) { return pts[k]; });
+      return { d: Math.max(1, Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y)), cx: (a[0].x + a[1].x) / 2, cy: (a[0].y + a[1].y) / 2 };
+    }
+    vp.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('.map-zoom') || e.button > 0) return;
+      try { vp.setPointerCapture(e.pointerId); } catch (err) { /* sem captura */ }
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (Object.keys(pts).length === 2) {
+        if (drag && drag.el) drag.el.classList.remove('dragging');
+        drag = null; pinch = pinchInfo(); return;
+      }
+      if (Object.keys(pts).length > 2) return;
+      var mk = e.target.closest('.marker');
+      drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, region: mk ? mk.dataset.region : null, el: mk, pos: null };
+      e.preventDefault();
+    });
+    vp.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var m = currentMap();
+      if (!m) return;
+      if (pinch && Object.keys(pts).length >= 2) {
+        var p = pinchInfo(), r = vp.getBoundingClientRect();
+        zoomAt(vp, m, p.d / pinch.d, p.cx - r.left, p.cy - r.top);
+        var v = mapView[m.id];
+        if (v) { v.tx += p.cx - pinch.cx; v.ty += p.cy - pinch.cy; applyView(vp, m); }
+        pinch = p;
+        return;
+      }
+      if (!drag || drag.id !== e.pointerId) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) drag.moved = true;
+      if (!drag.moved) return;
+      if (drag.region) {
+        var q = relPoint(vp, e.clientX, e.clientY);
+        drag.pos = { x: clamp(q.x, 0, 1), y: clamp(q.y, 0, 1) };
+        drag.el.style.left = drag.pos.x * 100 + '%';
+        drag.el.style.top = drag.pos.y * 100 + '%';
+        drag.el.classList.add('dragging');
+      } else {
+        var vv = viewOf(m, vp);
+        if (vv) { vv.tx += e.clientX - drag.lx; vv.ty += e.clientY - drag.ly; vv.touched = true; applyView(vp, m); }
+      }
+      drag.lx = e.clientX; drag.ly = e.clientY;
+    });
+    function end(e) {
+      if (!pts[e.pointerId]) return;
+      delete pts[e.pointerId];
+      if (pinch) { if (Object.keys(pts).length < 2) pinch = null; drag = null; return; }
+      if (!drag || drag.id !== e.pointerId) return;
+      var d = drag;
+      drag = null;
+      if (e.type === 'pointercancel') { renderMapArea(); return; }
+      if (d.region) {
+        var r = findRegion(d.region);
+        if (!r) return;
+        if (d.moved && d.pos) { r.x = d.pos.x; r.y = d.pos.y; commit(); toast('Marcador de "' + r.name + '" movido.'); }
+        else regionSheet(r.id);
+        return;
+      }
+      if (!d.moved) mapClick(relPoint(vp, e.clientX, e.clientY));
+    }
+    vp.addEventListener('pointerup', end);
+    vp.addEventListener('pointercancel', end);
+    vp.addEventListener('wheel', function (e) {
+      var m = currentMap();
+      if (!m) return;
+      e.preventDefault();
+      var r = vp.getBoundingClientRect();
+      zoomAt(vp, m, Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+  }
+
+  /* ===================== CONQUISTAS ===================== */
+  // Depois que uma facção conclui o objetivo: "tomou alguma região?"
+  function processConquests() {
+    if ($('modalRoot').innerHTML || !conquestQueue.length) return;
+    var item = conquestQueue.shift(), f = findFaction(item.factionId);
+    if (!f || !state.regions.length) { processConquests(); return; }
+    var obj = f.completed.length ? f.completed[f.completed.length - 1].objective : f.objective;
+    var opts = state.regions.slice().sort(byName).map(function (r) {
+      var cf = findFaction(r.factionId), mine = r.factionId === f.id;
+      return '<label class="check"><input type="checkbox" name="conq" value="' + r.id + '"' + (mine ? ' disabled' : '') + '> ' +
+        '<span><b>' + esc(r.name) + '</b> <span class="hint">(' + (mine ? 'já controla' : cf ? 'controlada por ' + esc(cf.name) : 'sem controle') + ')</span></span></label>';
+    }).join('');
+    openModal('★ ' + f.name + ' concluiu o objetivo', '<p style="margin:0">Objetivo concluído: <b>' + esc(obj || '(sem objetivo)') + '</b></p>' +
+      '<p style="margin:0">A facção tomou alguma região? Marque as que passaram para o controle dela.</p>' +
+      '<div class="conquest-list">' + opts + '</div><p class="hint">Deixe tudo desmarcado (ou cancele) se ela não tomou nenhuma.</p>', function (form) {
+      var ids = Array.prototype.map.call(form.querySelectorAll('input[name=conq]:checked'), function (i) { return i.value; });
+      var n = 0;
+      ids.forEach(function (id) { var r = findRegion(id); if (r && setControl(r, f.id, item.week, 'conquista ao concluir "' + obj + '"')) n++; });
+      if (n) { commit(); toast(f.name + ' tomou ' + n + ' região(ões). Registrado na crônica.'); }
+    }, 'Confirmar');
+  }
+
   /* ===================== IMPORTAR / EXPORTAR ===================== */
   function exportJSON() {
-    var data = JSON.stringify(state, null, 2);
+    lastJob = collectImages().then(function (images) {
+    var data = JSON.stringify(Object.assign({}, state, { images: images }), null, 2);
     var blob = new Blob([data], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -1132,29 +1771,41 @@
     a.download = 'mundo-vivo-semana-' + state.week + '-' + d.toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    toast('Arquivo exportado.');
+    toast('Arquivo exportado' + (state.maps.length ? ' com ' + Object.keys(images).length + ' imagem(ns) de mapa.' : '.'));
+    }).catch(function (e) { toast('Falha ao exportar: ' + e.message); });
+    return lastJob;
   }
 
-  function importText(text) {
+  function importPackage(text) {
     var parsed;
     try { parsed = JSON.parse(text); } catch (e) { throw new Error('O arquivo não é um JSON válido.'); }
-    return normalizeState(parsed);
+    var next = normalizeState(parsed);
+    var src = parsed.images && typeof parsed.images === 'object' ? parsed.images : {};
+    var images = {}, missing = 0;
+    next.maps.forEach(function (m) {
+      var rec = typeof src[m.imageId] === 'string' ? dataURLToRec(src[m.imageId]) : null;
+      if (rec) images[m.imageId] = { type: rec.type, data: rec.data, w: m.w, h: m.h };
+      else missing++;
+    });
+    return { state: next, images: images, missing: missing };
   }
+  function importText(text) { return importPackage(text).state; }
 
   function handleImportFile(file) {
     if (!file) return;
     var reader = new FileReader();
     reader.onload = function () {
-      try {
-        var next = importText(String(reader.result));
-        if (state.factions.length && !confirm('Importar substituirá o mundo atual (' + state.factions.length + ' facções, semana ' + state.week + '). Continuar?')) return;
-        state = next;
-        editingEntry = null; taggingEntry = null;
+      var pkg;
+      try { pkg = importPackage(String(reader.result)); }
+      catch (e) { toast('Importação recusada: ' + e.message); return; }
+      if (state.factions.length && !confirm('Importar substituirá o mundo atual (' + state.factions.length + ' facções, semana ' + state.week + '). Continuar?')) return;
+      lastJob = replaceImages(pkg.images).then(function () {
+        state = pkg.state;
+        editingEntry = null; taggingEntry = null; resetUI();
         commit();
-        toast('Mundo importado: ' + state.factions.length + ' facções, semana ' + state.week + '.');
-      } catch (e) {
-        toast('Importação recusada: ' + e.message);
-      }
+        toast('Mundo importado: ' + state.factions.length + ' facções, semana ' + state.week + '.' +
+          (pkg.missing ? ' Atenção: ' + pkg.missing + ' mapa(s) sem imagem no arquivo.' : ''));
+      }).catch(function (e) { toast('Falha ao salvar as imagens: ' + e.message); });
     };
     reader.onerror = function () { toast('Não foi possível ler o arquivo.'); };
     reader.readAsText(file);
@@ -1172,6 +1823,7 @@
   /* ===================== EVENTOS ===================== */
   function setTab(tab) {
     $('main').className = 'tab-' + tab;
+    if (tab === 'map') refreshView(); // ler clientWidth força o layout: o ajuste acontece já neste quadro
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   }
 
@@ -1198,7 +1850,7 @@
   function loadExample() {
     if (state.factions.length && !confirm('Carregar o exemplo substituirá o mundo atual. Continuar?')) return;
     state = exampleState();
-    editingEntry = null; taggingEntry = null;
+    editingEntry = null; taggingEntry = null; resetUI(); lastJob = replaceImages({});
     commit();
     toast('Exemplo de Runeterra carregado.');
   }
@@ -1212,8 +1864,10 @@
   $('fileImport').addEventListener('change', function (ev) { handleImportFile(ev.target.files[0]); });
   $('btnReset').addEventListener('click', function () {
     if (!confirm('Apagar todas as facções e a crônica e começar um mundo novo? (Exporte antes se quiser guardar.)')) return;
-    state = emptyState(); editingEntry = null; taggingEntry = null; commit(); toast('Mundo novo criado.');
+    state = emptyState(); editingEntry = null; taggingEntry = null; resetUI(); lastJob = replaceImages({}); commit(); toast('Mundo novo criado.');
   });
+  $('mapSelect').addEventListener('change', function (ev) { currentMapId = ev.target.value; placingRegionId = null; renderMapTab(); refreshView(); });
+  window.addEventListener('resize', function () { refreshView(true); });
   $('npcSearch').addEventListener('input', function (ev) { npcFilter.q = ev.target.value; renderNpcList(); });
   [['npcFilterFaction', 'faction'], ['npcFilterAttitude', 'attitude'], ['npcFilterStatus', 'status']].forEach(function (p) {
     $(p[0]).addEventListener('change', function (ev) { npcFilter[p[1]] = ev.target.value; renderNpcList(); });
@@ -1230,9 +1884,10 @@
       case 'edit': if (f) factionForm(f); break;
       case 'delete':
         if (f) {
-          var linked = npcsOf(f.id).length;
+          var linked = npcsOf(f.id).length, ctrl = regionsOf(f.id).length;
           if (confirm('Excluir a facção "' + f.name + '"? As entradas dela na crônica serão mantidas.' +
-            (linked ? '\n\nOs ' + linked + ' NPC(s) dela não serão apagados: ficarão "sem facção".' : ''))) {
+            (linked ? '\n\nOs ' + linked + ' NPC(s) dela não serão apagados: ficarão "sem facção".' : '') +
+            (ctrl ? '\n\nAs ' + ctrl + ' região(ões) controladas por ela ficarão "sem controle".' : ''))) {
             deleteFaction(f.id);
             commit(); toast('Facção excluída.' + (linked ? ' ' + linked + ' NPC(s) agora sem facção.' : ''));
           }
@@ -1274,6 +1929,20 @@
       case 'npcnew': npcForm(null); break;
       case 'npcquick': npcForm(null, quickNpc()); break;
       case 'npcopen': npcSheet(b.dataset.npc); break;
+      case 'regionopen': regionSheet(b.dataset.region); break;
+      case 'regionnew': regionForm(null, null); break;
+      case 'mapnew': mapForm(); break;
+      case 'maprename': if (currentMap()) mapRenameForm(currentMap()); break;
+      case 'mapimage':
+        var mm = currentMap();
+        if (mm) pickImageFile().then(function (file) { if (file) lastJob = addMapFromFile(null, file, mm); });
+        break;
+      case 'mapdelete': if (currentMap()) deleteMap(currentMap()); break;
+      case 'mapadd':
+        addMode = !addMode; placingRegionId = null; renderMapTab();
+        toast(addMode ? 'Modo marcador ligado: clique no mapa para criar uma região.' : 'Modo marcador desligado.');
+        break;
+      case 'zoomin': case 'zoomout': case 'zoomfit': zoomButton(act); break;
       case 'saveentry':
         var ta2 = document.querySelector('[data-edit-text="' + b.dataset.id + '"]');
         state.chronicle.forEach(function (w) { w.entries.forEach(function (en) { if (en.id === b.dataset.id && ta2) en.text = ta2.value.trim(); }); });
@@ -1300,6 +1969,8 @@
     adjust: function (id, n, r) { var d = adjust(findFaction(id), n, r); commit(); return d; },
     importText: importText, weekSummary: weekSummary, exampleState: exampleState,
     getState: function () { return clone(state); },
+    lastJob: function () { return lastJob; },
+    view: function () { var m = currentMap(); return m ? clone(mapView[m.id] || null) : null; },
     deleteFaction: function (id) { var n = deleteFaction(id); commit(); return n; },
     setState: function (s) { state = normalizeState(s); commit(); }
   };

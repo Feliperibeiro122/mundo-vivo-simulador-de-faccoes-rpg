@@ -151,7 +151,7 @@ const OLD_BACKUP = {
   await page.click('#btnExample');
   s = await page.evaluate(() => MundoVivo.getState());
   ok(s.npcs.length === 8 && s.factions.every(f => s.npcs.filter(n => n.factionId === f.id).length === 2), '8 NPCs, 2 por facção');
-  ok(s.npcs.every(n => n.wants && n.secret && n.speech && n.role && n.region), 'NPCs do exemplo com campos preenchidos');
+  ok(s.npcs.every(n => n.wants && n.secret && n.speech && n.role && n.regionId), 'NPCs do exemplo com campos preenchidos');
 
   console.log('13. Exportar e importar com NPCs');
   await page.evaluate(() => MundoVivo.passWeek(() => 3));

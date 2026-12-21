@@ -69,6 +69,9 @@ function ok(c, m){ if(c){pass++; console.log('  ok  ', m);} else {fail++; consol
   await page.evaluate(() => MundoVivo.passWeek(()=>6));
   s = await page.evaluate(() => MundoVivo.getState());
   ok(!s.chronicle.find(w=>w.week===4).entries.some(x=>x.name.startsWith('Barões') && x.type==='roll'), 'facção concluída não rola até a decisão');
+  // a conclusão pergunta se a facção tomou alguma região; aqui respondemos que não
+  ok(await page.isVisible('.modal') && (await page.textContent('.modal h2')).includes('concluiu'), 'pergunta se tomou alguma região');
+  await page.click('.modal [data-close]');
   await page.click('.card.done [data-act=newgoal]');
   await page.fill('.modal input[name=objective]', 'Comprar um assento no Conselho de Piltover');
   await page.click('.modal button[type=submit]');

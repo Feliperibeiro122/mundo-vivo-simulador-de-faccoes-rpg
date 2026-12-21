@@ -15,15 +15,18 @@ Faz o mundo da campanha avançar sozinho entre as sessões. É um único arquivo
 5. Use **− / ＋ Segmento** para registrar a interferência dos jogadores, com o motivo indo para a crônica.
 6. **Desfazer semana** reverte a última rolagem. A crônica permite editar textos e copiar o resumo de cada semana.
 7. Na aba **NPCs**, crie personagens ligados (ou não) a uma facção, com cargo, região, objetivo, segredo oculto, jeito de falar, atitude com o grupo, status e anotações. **🎲 NPC rápido** sorteia nome, jeito de falar e objetivo. Use o botão 👥 numa entrada da crônica para marcar quais NPCs participaram; o histórico aparece na ficha de cada um.
+8. Na aba **Mapa**, envie suas próprias imagens (PNG, JPG ou WebP; acima de 4096 px no maior lado são reduzidas). Com **📍 Adicionar marcador**, clique no mapa para criar uma região; arraste um marcador para movê-lo e clique nele para ver descrição, controle e NPCs. Zoom pela roda do mouse, pelos botões ou com dois dedos.
+9. Quando uma facção conclui um objetivo, o app pergunta se ela tomou alguma região. Toda mudança de controle entra na crônica, e **Desfazer semana** também a desfaz.
 
-Os dados ficam no `localStorage` do navegador; use **Exportar JSON** / **Importar JSON** para fazer backup ou trocar de aparelho.
+Os dados ficam no `localStorage` do navegador e as imagens dos mapas no IndexedDB; use **Exportar JSON** / **Importar JSON** para fazer backup ou trocar de aparelho (o JSON inclui as imagens).
 
 ## Testes
 
-`tests/test.js` testa a rolagem, o desfazer, a importação/exportação e o layout no celular; `tests/test-npcs.js` testa o módulo de NPCs e a compatibilidade com backups antigos. Ambos usam Playwright:
+`tests/test.js` testa a rolagem, o desfazer, a importação/exportação e o layout no celular; `tests/test-npcs.js` testa o módulo de NPCs e a compatibilidade com backups antigos; `tests/test-mapa.js` testa mapas, regiões, marcadores, zoom e o backup com imagens. Ambos usam Playwright:
 
 ```bash
 npm install playwright && npx playwright install chromium
 node tests/test.js
 node tests/test-npcs.js
+node tests/test-mapa.js
 ```
