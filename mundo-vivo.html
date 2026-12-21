@@ -70,7 +70,27 @@
   .toolbar-secondary { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 8px auto 0; }
 
   .tabs { display: flex; max-width: 1400px; margin: 8px auto 0; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-  #colHooks { display: none; grid-column: 1 / -1; }
+  #colHooks, #colThreads { display: none; grid-column: 1 / -1; }
+  main.tab-threads #colThreads { display: block; }
+  main.tab-threads #colFactions, main.tab-threads #colChron { display: none; }
+  .thread-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .thread-tools input[type=text] { flex: 1 1 240px; width: auto; min-width: 0; }
+  .thread-tools select { width: auto; flex: 1 1 150px; min-width: 0; max-width: 100%; }
+  .thread-tools label.stale-cfg { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .thread-tools label.stale-cfg input { width: 64px; }
+  .thread-card { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--c, #555); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .thread-card h3 { margin: 0; font-size: 16px; word-break: break-word; }
+  .thread-card p { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .thread-card.stale { border-color: var(--accent); border-left-color: var(--c, var(--accent)); box-shadow: 0 0 0 1px rgba(217,173,82,.5), 0 0 16px rgba(217,173,82,.18); }
+  .thread-card.due { border-color: var(--danger); border-left-color: var(--c, var(--danger)); box-shadow: 0 0 0 1px rgba(224,99,99,.5); }
+  .thread-card.st-resolvido, .thread-card.st-abandonado { opacity: .65; }
+  .age { font-size: 12px; color: var(--muted); }
+  .age.stale { color: var(--accent); font-weight: 600; }
+  .age.due { color: #f08a8a; font-weight: 600; }
+  .th-st-aberto { color: var(--ok); border-color: #2f6b3e; }
+  .th-st-resolvido { color: var(--accent); border-color: var(--accent); }
+  .th-st-abandonado { color: #8a8f99; }
+  .r-fio { background: rgba(176,130,230,.18); color: #cfadf5; }
   main > .col { min-width: 0; }
   .col > h2 select { min-width: 0; max-width: 60%; }
   main.tab-hooks #colHooks { display: block; }
@@ -297,6 +317,7 @@
     <button data-tab="npcs">NPCs <span id="npcCount"></span></button>
     <button data-tab="map">Mapa</button>
     <button data-tab="hooks">Ganchos <span id="hookCount"></span></button>
+    <button data-tab="threads">Fios soltos <span id="threadCount"></span></button>
   </nav>
 </header>
 
@@ -326,6 +347,7 @@
     <div class="hook-tools">
       <select id="hookWeek" aria-label="Semana dos acontecimentos"></select>
       <button class="primary" data-act="hookgen">🎣 Gerar ganchos</button>
+      <button data-act="hookthreads" title="Cria ganchos a partir dos fios soltos parados há mais tempo">🧵 Ganchos de fios parados</button>
       <button data-act="briefcopy" id="briefCopyHooks">📋 Copiar resumo da semana</button>
       <button data-act="tplmanage">Meus modelos</button>
     </div>
@@ -333,6 +355,21 @@
     <h2 class="section-gap"><span>Ganchos guardados</span>
       <select id="hookFilter" aria-label="Filtrar por status" style="width:auto;text-transform:none;letter-spacing:0"></select></h2>
     <div id="hookList" class="hooks"></div>
+  </section>
+  <section class="col" id="colThreads">
+    <h2><span>Fios soltos</span></h2>
+    <div class="thread-tools">
+      <input type="text" id="threadQuick" maxlength="160" placeholder="Novo fio: digite o título e tecle Enter" aria-label="Título do novo fio">
+      <button class="primary" data-act="threadquick">＋ Criar</button>
+      <button data-act="threadnew">Com detalhes…</button>
+      <label class="stale-cfg">Parado a partir de <input type="number" id="staleWeeks" min="1" max="52" aria-label="Semanas para considerar um fio parado"> semanas</label>
+    </div>
+    <div class="thread-tools">
+      <select id="threadFilterStatus" aria-label="Filtrar por status"></select>
+      <select id="threadFilterType" aria-label="Filtrar por tipo"></select>
+      <select id="threadFilterFaction" aria-label="Filtrar por facção"></select>
+    </div>
+    <div id="threadList" class="hooks"></div>
   </section>
   <section class="col" id="colMap">
     <h2><span>Mapa</span></h2>
@@ -427,7 +464,9 @@
   };
   function pick(list) { return list[pickIndex(list.length)]; }
 
-  var HOOK_KINDS = [['avanco', 'Avanço'], ['reves', 'Revés'], ['nada', 'Sem mudança'], ['conclusao', 'Objetivo concluído']];
+  var HOOK_KINDS = [['avanco', 'Avanço'], ['reves', 'Revés'], ['nada', 'Sem mudança'], ['conclusao', 'Objetivo concluído'], ['fio', 'Fio parado']];
+  var THREAD_TYPES = [['promessa', 'Promessa'], ['misterio', 'Mistério'], ['divida', 'Dívida'], ['ameaca', 'Ameaça'], ['pista', 'Pista']];
+  var THREAD_STATUSES = [['aberto', 'Aberto'], ['resolvido', 'Resolvido'], ['abandonado', 'Abandonado']];
   var HOOK_STATUSES = [['disponivel', 'Disponível'], ['usado', 'Usado'], ['resolvido', 'Resolvido'], ['ignorado', 'Ignorado']];
   var BRIEF_END = 'Com base nisso, sugira 3 cenas para a próxima sessão, cada uma com gancho, complicação e consequência se os jogadores ignorarem.';
   // Modelos de gancho: {faccao}, {objetivo}, {npc} e {regiao} são preenchidos na hora.
@@ -463,6 +502,17 @@
       ['Um velho segredo de {faccao} pode quebrar o impasse, e {npc} sabe onde encontrá-lo.', 'Revelar o segredo atrai a atenção de toda a facção.', 'O segredo continua guardado, e {faccao} mantém o controle da situação.'],
       ['{faccao} começa a recrutar em silêncio pelas tavernas de {regiao}.', '{npc} recruta justamente entre amigos do grupo.', 'Daqui a algumas semanas, {faccao} terá gente em todo lugar.']
     ],
+    // Fios parados: também aceitam {fio}, {consequencia} e {idade}
+    fio: [
+      ['{npc} reaparece cobrando uma resposta sobre "{fio}".', 'Agora {faccao} também se interessa pelo assunto.', 'Se ninguém agir: {consequencia}'],
+      ['Um bilhete anônimo deixado em {regiao} lembra o grupo de "{fio}".', 'Quem escreveu o bilhete quer algo em troca da próxima informação.', '{consequencia}'],
+      ['Uma nova pista sobre "{fio}" aparece em {regiao}.', '{npc} chegou primeiro e não quer dividir o que encontrou.', 'A pista esfria. {consequencia}'],
+      ['Um estranho em {regiao} pergunta ao grupo, em voz baixa, se já resolveram "{fio}".', 'O estranho trabalha para {faccao}, e não por acaso.', 'O estranho volta com reforços. {consequencia}'],
+      ['"{fio}" volta à tona quando {npc} é visto saindo de {regiao} às pressas.', 'Seguir {npc} significa abandonar outra tarefa urgente.', '{consequencia}'],
+      ['Alguém próximo ao grupo é cobrado por causa de "{fio}".', '{faccao} usa a situação para pressionar o grupo.', 'A cobrança passa para o grupo, com juros. {consequencia}'],
+      ['Um boato ou um mapa velho aponta {regiao} como o lugar onde "{fio}" pode ser resolvido.', 'O caminho até {regiao} atravessa território de {faccao}.', 'A chance passa. {consequencia}'],
+      ['"{fio}" está parado há {idade} semanas, e os sinais de que algo vai estourar ficam óbvios.', '{npc} perde a paciência e age por conta própria.', '{consequencia}']
+    ],
     conclusao: [
       ['{faccao} concluiu seu objetivo ({objetivo}), e {npc} convoca o grupo para uma audiência.', 'A facção quer saber se o grupo é aliado ou obstáculo para o próximo plano.', '{faccao} decide sozinha o que fazer com quem não se posicionou.'],
       ['A vitória de {faccao} muda o equilíbrio de poder em {regiao}.', 'Os perdedores querem vingança e veem o grupo como possíveis aliados.', '{faccao} consolida o poder e passa a ditar as regras em {regiao}.'],
@@ -475,7 +525,7 @@
     ]
   };
 
-  var TYPE_LABELS = { manual: 'Interferência', conclusao: 'Objetivo concluído', decisao: 'Decisão do mestre', controle: 'Mudança de controle', gancho: 'Gancho' };
+  var TYPE_LABELS = { manual: 'Interferência', conclusao: 'Objetivo concluído', decisao: 'Decisão do mestre', controle: 'Mudança de controle', gancho: 'Gancho', fio: 'Fio solto' };
 
   /* ===================== UTILITÁRIOS ===================== */
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -523,7 +573,27 @@
   }
 
   /* ===================== ESTADO ===================== */
-  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], undo: null }; }
+  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], threads: [], settings: { staleWeeks: 4 }, undo: null }; }
+
+  function normalizeThread(t) {
+    if (!t || typeof t !== 'object') throw new Error('Fio solto inválido.');
+    var title = String(t.title || '').trim();
+    if (!title) throw new Error('Há um fio solto sem título.');
+    var created = Math.max(0, Math.round(Number(t.createdWeek) || 0));
+    var dl = t.deadline == null || t.deadline === '' ? null : Math.round(Number(t.deadline));
+    return {
+      id: String(t.id || uid()), title: title,
+      type: validKey(THREAD_TYPES, t.type) ? t.type : '',
+      description: String(t.description || ''), consequence: String(t.consequence || ''), outcome: String(t.outcome || ''),
+      factionId: String(t.factionId || ''), npcId: String(t.npcId || ''), regionId: String(t.regionId || ''), hookId: String(t.hookId || ''),
+      createdWeek: created,
+      lastTouchWeek: t.lastTouchWeek == null ? created : Math.max(0, Math.round(Number(t.lastTouchWeek) || 0)),
+      deadline: dl != null && isFinite(dl) && dl >= 1 ? dl : null,
+      deadlineExtra: Math.round(Number(t.deadlineExtra) || 0),
+      deadlineState: t.deadlineState === 'aplicada' || t.deadlineState === 'ignorada' ? t.deadlineState : '',
+      status: validKey(THREAD_STATUSES, t.status) ? t.status : 'aberto'
+    };
+  }
 
   function normalizeTemplate(t) {
     if (!t || typeof t !== 'object') throw new Error('Modelo de gancho inválido.');
@@ -540,7 +610,7 @@
       kind: validKey(HOOK_KINDS, h.kind) ? h.kind : 'avanco',
       event: String(h.event || ''), hook: hook, complication: String(h.complication || ''), consequence: String(h.consequence || ''),
       factionId: String(h.factionId || ''), npcId: String(h.npcId || ''), regionId: String(h.regionId || ''),
-      status: validKey(HOOK_STATUSES, h.status) ? h.status : 'disponivel' };
+      status: validKey(HOOK_STATUSES, h.status) ? h.status : 'disponivel', threadId: String(h.threadId || '') };
   }
 
   function normalizeMap(m) {
@@ -637,7 +707,8 @@
             size: e.size == null ? null : Number(e.size),
             text: String(e.text || ''),
             npcIds: Array.isArray(e.npcIds) ? e.npcIds.map(String) : [],
-            regionId: e.regionId ? String(e.regionId) : ''
+            regionId: e.regionId ? String(e.regionId) : '',
+            threadId: e.threadId ? String(e.threadId) : ''
           };
         }) : []
       };
@@ -692,13 +763,28 @@
       if (!hnpc[h.npcId]) h.npcId = '';
       if (!hreg[h.regionId]) h.regionId = '';
     });
+    // Fios soltos e configuração (backups antigos não têm: o mundo abre sem fios, com "parado" em 4 semanas)
+    out.threads = Array.isArray(s.threads) ? s.threads.map(normalizeThread) : [];
+    var thids = {};
+    out.threads.forEach(function (t) {
+      if (thids[t.id]) t.id = uid();
+      thids[t.id] = true;
+      if (!hfac[t.factionId]) t.factionId = '';
+      if (!hnpc[t.npcId]) t.npcId = '';
+      if (!hreg[t.regionId]) t.regionId = '';
+      if (!hids[t.hookId]) t.hookId = '';
+    });
+    out.hooks.forEach(function (h) { if (!thids[h.threadId]) h.threadId = ''; });
+    var stw = s.settings && typeof s.settings === 'object' ? Math.round(Number(s.settings.staleWeeks)) : NaN;
+    out.settings = { staleWeeks: isFinite(stw) && stw >= 1 ? Math.min(52, stw) : 4 };
     out.undo = null; // o desfazer da última semana é mantido se vier no arquivo
     if (s.undo && typeof s.undo === 'object' && typeof s.undo.snapshot === 'string') out.undo = { snapshot: s.undo.snapshot, week: Number(s.undo.week) || 0 };
     return out;
   }
 
   var state = load();
-  var conquestQueue = []; // facções que concluíram objetivo e ainda não responderam "tomou alguma região?"
+  var conquestQueue = [];
+  var deadlineQueue = []; // fios com prazo vencido esperando a decisão do mestre // facções que concluíram objetivo e ainda não responderam "tomou alguma região?"
   var lastJob = Promise.resolve(); // última tarefa assíncrona (imagens), usada nos testes
 
   function load() {
@@ -734,11 +820,13 @@
     var n = 0;
     state.npcs.forEach(function (npc) { if (npc.factionId === id) { npc.factionId = ''; n++; } });
     state.hooks.forEach(function (h) { if (h.factionId === id) h.factionId = ''; });
+    state.threads.forEach(function (t) { if (t.factionId === id) t.factionId = ''; });
     return n;
   }
   function deleteNpc(id) {
     state.npcs = state.npcs.filter(function (x) { return x.id !== id; });
     state.hooks.forEach(function (h) { if (h.npcId === id) h.npcId = ''; });
+    state.threads.forEach(function (t) { if (t.npcId === id) t.npcId = ''; });
     state.chronicle.forEach(function (w) { w.entries.forEach(function (e) { e.npcIds = (e.npcIds || []).filter(function (x) { return x !== id; }); }); });
   }
   function getWeek(n, create) {
@@ -750,7 +838,7 @@
     return w;
   }
   function baseEntry(f, type) {
-    return { id: uid(), type: type, factionId: f.id, name: f.name, color: f.color, roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: f.clockSize, text: '', npcIds: [], regionId: '' };
+    return { id: uid(), type: type, factionId: f.id, name: f.name, color: f.color, roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: f.clockSize, text: '', npcIds: [], regionId: '', threadId: '' };
   }
   // Interferências e decisões entram na semana em andamento (a próxima a ser rolada).
   function logPending(entry) { getWeek(state.week + 1, true).entries.push(entry); }
@@ -776,7 +864,9 @@
 
     var control = {};
     state.regions.forEach(function (r) { control[r.id] = r.factionId; });
-    var snapshot = JSON.stringify({ week: state.week, factions: state.factions, chronicle: state.chronicle, control: control });
+    var threadSnap = {};
+    state.threads.forEach(function (t) { threadSnap[t.id] = { deadlineState: t.deadlineState, deadlineExtra: t.deadlineExtra, lastTouchWeek: t.lastTouchWeek }; });
+    var snapshot = JSON.stringify({ week: state.week, factions: state.factions, chronicle: state.chronicle, control: control, threads: threadSnap });
     state.week += 1;
     var bucket = getWeek(state.week, true);
     bucket.rolled = true;
@@ -795,6 +885,8 @@
       bucket.entries.push(e);
       if (f.progress >= f.clockSize) markCompletion(f, state.week, bucket);
     });
+    // prazos de fios soltos que venceram nesta semana: perguntar ao mestre
+    state.threads.forEach(function (t) { if (isDue(t) && deadlineQueue.indexOf(t.id) < 0) deadlineQueue.push(t.id); });
 
     state.undo = { snapshot: snapshot, week: state.week };
     return bucket;
@@ -811,6 +903,12 @@
       if (Object.prototype.hasOwnProperty.call(snap.control, r.id)) r.factionId = findFaction(snap.control[r.id]) ? snap.control[r.id] : '';
     });
     conquestQueue = [];
+    // fios: decisões de prazo e "mexemos nisso" voltam ao que eram antes da semana (fios criados depois ficam)
+    if (snap.threads) state.threads.forEach(function (t) {
+      var o = snap.threads[t.id];
+      if (o) { t.deadlineState = o.deadlineState; t.deadlineExtra = o.deadlineExtra; t.lastTouchWeek = o.lastTouchWeek; }
+    });
+    deadlineQueue = [];
     // os NPCs não fazem parte do instantâneo: só limpamos marcações de NPCs excluídos depois
     state.chronicle.forEach(function (w) { w.entries.forEach(function (e) {
       e.npcIds = (e.npcIds || []).filter(function (id) { return !!findNpc(id); });
@@ -981,6 +1079,7 @@
         '<div class="str">Força <span class="pips">' + pips + '</span> (' + f.strength + ')</div></div></div>' +
       banner +
       npcChips(npcsOf(f.id), 'NPCs: ') + regionChips(regionsOf(f.id)) +
+      threadChips(state.threads.filter(function (t) { return t.factionId === f.id && t.status === 'aberto'; }), 'Fios: ') +
       '<details><summary>Descrição e histórico</summary>' + desc + hist + '</details>' +
       '<div class="actions">' + closedBtns +
         '<button class="small" data-act="edit" data-id="' + f.id + '">Editar</button>' +
@@ -1113,7 +1212,7 @@
     renderNpcList();
   }
 
-  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); }
+  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); renderThreadsTab(); }
 
   /* ===================== RESUMO / CÓPIA ===================== */
   function weekSummary(n) {
@@ -1344,6 +1443,7 @@
       '<div class="sheet-grid">' + fld('Cargo', n.role) + fld('Região', regionName(n.regionId)) + fld('O que quer', n.wants, true) + fld('Jeito de falar', n.speech, true) +
         '<div class="full"><div class="label">Segredo</div><div data-secret-box style="display:grid;gap:6px;justify-items:start;margin-top:2px"></div></div>' +
         fld('Anotações', n.notes, true) + '</div>' +
+      threadSection(state.threads.filter(function (t) { return t.npcId === n.id; })) +
       '<div><div class="label">Histórico na crônica (' + hist.length + ')</div>' +
         (hist.length ? '<ul class="hist">' + hist.map(function (h) {
           return '<li style="--c:' + esc(h.entry.color) + '"><b>Semana ' + h.week.week + (h.week.rolled ? '' : ' (em andamento)') + '</b> · ' + esc(h.entry.name) + '<br>' + esc(h.entry.text) + '</li>';
@@ -1385,7 +1485,7 @@
     var old = findFaction(r.factionId), nf = fid ? findFaction(fid) : null;
     r.factionId = nf ? nf.id : '';
     var e = { id: uid(), type: 'controle', factionId: nf ? nf.id : '', name: nf ? nf.name : r.name, color: nf ? nf.color : '#8a8f99',
-      roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: null, text: '', npcIds: [], regionId: r.id };
+      roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: null, text: '', npcIds: [], regionId: r.id, threadId: '' };
     e.text = (nf ? nf.name + ' toma o controle de ' + r.name : r.name + ' fica sem controle') +
       (old ? ' (antes: ' + old.name + ')' : '') + (reason ? ' — ' + reason + '.' : '.');
     getWeek(weekNum, true).entries.push(e);
@@ -1396,6 +1496,7 @@
     state.regions = state.regions.filter(function (r) { return r.id !== id; });
     state.npcs.forEach(function (n) { if (n.regionId === id) n.regionId = ''; });
     state.hooks.forEach(function (h) { if (h.regionId === id) h.regionId = ''; });
+    state.threads.forEach(function (t) { if (t.regionId === id) t.regionId = ''; });
   }
 
   function regionChips(list) {
@@ -1446,7 +1547,8 @@
         '<span class="badge">' + (m ? '📍 ' + esc(m.name) : 'Fora do mapa') + '</span></div>' +
       '<div class="sheet-grid">' + txt('Descrição', r.description) + txt('Anotações', r.notes) + '</div>' +
       '<div><div class="label">NPCs nesta região (' + npcs.length + ')</div>' +
-        (npcs.length ? '<div style="margin-top:4px">' + npcChips(npcs) + '</div>' : '<p class="hint">Nenhum NPC. Defina a região na ficha do NPC.</p>') + '</div>';
+        (npcs.length ? '<div style="margin-top:4px">' + npcChips(npcs) + '</div>' : '<p class="hint">Nenhum NPC. Defina a região na ficha do NPC.</p>') + '</div>' +
+      threadSection(state.threads.filter(function (t) { return t.regionId === r.id; }));
     var form = openModal(r.name, body, null, 'Fechar');
     form.addEventListener('click', function (ev) {
       var c = ev.target.closest('[data-act=npcopen]');
@@ -1605,7 +1707,7 @@
   var addMode = false;       // "Adicionar marcador"
   var placingRegionId = null; // região esperando um clique no mapa
   function currentMap() { return findMap(currentMapId) || state.maps[0] || null; }
-  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; }
+  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; deadlineQueue = []; }
 
   function pickImageFile() {
     return new Promise(function (res) {
@@ -1861,7 +1963,8 @@
   /* ===================== CONQUISTAS ===================== */
   // Depois que uma facção conclui o objetivo: "tomou alguma região?"
   function processConquests() {
-    if ($('modalRoot').innerHTML || !conquestQueue.length) return;
+    if ($('modalRoot').innerHTML) return;
+    if (!conquestQueue.length) { processDeadlines(); return; }
     var item = conquestQueue.shift(), f = findFaction(item.factionId);
     if (!f || !state.regions.length) { processConquests(); return; }
     var obj = f.completed.length ? f.completed[f.completed.length - 1].objective : f.objective;
@@ -1973,6 +2076,16 @@
   function rerollSuggestion(i) {
     var sg = suggestions[i];
     if (!sg) return;
+    if (sg.threadId) {
+      var th = findThread(sg.threadId);
+      if (!th) { toast('O fio desse gancho não existe mais.'); return; }
+      var takenT = suggestions.map(function (x) { return x.tplKey; });
+      var poolT = templatePool('fio').filter(function (t) { return takenT.indexOf(t.key) < 0; });
+      if (!poolT.length) { toast('Não há outro modelo de fio disponível.'); return; }
+      suggestions[i] = threadSuggestion(th, pick(poolT), suggestions.filter(function (x, j) { return j !== i && x.npcId; }).map(function (x) { return x.npcId; }));
+      renderHookSuggestions();
+      return;
+    }
     var w = getWeek(sg.week, false), entry = null;
     if (w) w.entries.forEach(function (e) { if (e.id === sg.entryId) entry = e; });
     var ev = entry && findFaction(entry.factionId) ? hookEvents(sg.week).filter(function (x) { return x.entry.id === entry.id; })[0] : null;
@@ -2085,6 +2198,7 @@
       : '<div class="actions"><select data-hook-status="' + h.id + '" aria-label="Status do gancho" style="flex:1;min-width:130px">' +
           HOOK_STATUSES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === h.status ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<button class="small" data-act="hookedit" data-id="' + h.id + '">Editar</button>' +
+        '<button class="small" data-act="hook2thread" data-id="' + h.id + '">🧵 ' + (threadOfHook(h.id) ? 'Ver fio' : 'Virar fio') + '</button>' +
         '<button class="small danger" data-act="hookdel" data-id="' + h.id + '">Excluir</button></div>';
     return '<article class="hook-card' + (isSug ? ' suggestion' : ' st-' + esc(h.status)) + '" style="--c:' + esc(f ? f.color : '#555') + '"' +
       (isSug ? ' data-sug="' + i + '"' : ' data-hook="' + h.id + '"') + '>' +
@@ -2106,7 +2220,7 @@
         : '<div class="empty">Ainda não há acontecimentos na crônica. Passe uma semana para gerar ganchos.</div>';
       return;
     }
-    box.innerHTML = '<div class="label" style="margin-bottom:6px">Sugestões da semana ' + suggestions[0].week + '</div><div class="hooks">' +
+    box.innerHTML = '<div class="label" style="margin-bottom:6px">' + (suggestions[0].threadId ? 'Sugestões a partir de fios parados' : 'Sugestões da semana ' + suggestions[0].week) + '</div><div class="hooks">' +
       suggestions.map(function (sg, i) { return hookCardHTML(sg, i); }).join('') + '</div>';
   }
   function renderHookList() {
@@ -2152,7 +2266,7 @@
             '<button type="button" class="small danger" data-tpl-del="' + t.id + '">Excluir</button></div></div>';
         }).join('') + '</div>' : '') + '</div>';
     }).join('');
-    var form = openModal('Meus modelos de gancho', '<p class="hint" style="font-size:13px">Lacunas: {faccao}, {objetivo}, {npc} e {regiao}. ' +
+    var form = openModal('Meus modelos de gancho', '<p class="hint" style="font-size:13px">Lacunas: {faccao}, {objetivo}, {npc} e {regiao}; em "Fio parado", também {fio}, {consequencia} e {idade}. ' +
       'Sem NPC livre, {npc} vira "um agente de…"; sem região, {regiao} vira "um vilarejo próximo".</p>' + groups +
       '<button type="button" class="primary" data-tpl-new>＋ Novo modelo</button>', null, 'Fechar');
     form.addEventListener('click', function (ev) {
@@ -2205,7 +2319,8 @@
     if (w && w.note) L.push('Notas do mestre: ' + w.note);
 
     var avail = state.hooks.filter(function (h) { return h.status === 'disponivel'; });
-    avail.forEach(function (h) {
+    var openThreads = sortedThreads(state.threads.filter(function (t) { return t.status === 'aberto'; }));
+    avail.concat(openThreads).forEach(function (h) {
       if (findFaction(h.factionId)) facIds[h.factionId] = true;
       if (h.npcId && findNpc(h.npcId)) npcIds[h.npcId] = true;
       if (h.regionId && findRegion(h.regionId)) regIds[h.regionId] = true;
@@ -2246,6 +2361,17 @@
         if (r.notes) L.push('  Anotações: ' + r.notes);
       });
     }
+    L.push('', 'FIOS SOLTOS ABERTOS');
+    if (openThreads.length) openThreads.forEach(function (t) {
+      var f = findFaction(t.factionId), nn = t.npcId ? findNpc(t.npcId) : null, r = t.regionId ? findRegion(t.regionId) : null;
+      var tags = [f ? f.name : '', nn ? nn.name : '', r ? r.name : ''].filter(Boolean).join(' / ');
+      var age = threadAge(t);
+      L.push('- ' + (t.type ? '[' + labelOf(THREAD_TYPES, t.type) + '] ' : '') + t.title + ' — parado há ' + age + ' semana' + (age === 1 ? '' : 's') +
+        '; prazo: ' + deadlineText(t) + (tags ? ' [' + tags + ']' : ''));
+      if (t.description) L.push('  Descrição: ' + t.description);
+      L.push('  Consequência: ' + (t.consequence || 'não definida'));
+    });
+    else L.push('- Nenhum fio solto aberto.');
     L.push('', 'GANCHOS DISPONÍVEIS');
     if (avail.length) avail.forEach(function (h) {
       var f = findFaction(h.factionId), nn = h.npcId ? findNpc(h.npcId) : null, r = h.regionId ? findRegion(h.regionId) : null;
@@ -2257,6 +2383,274 @@
     else L.push('- Nenhum gancho disponível.');
     L.push('', BRIEF_END);
     return L.join('\n');
+  }
+
+  /* ===================== FIOS SOLTOS ===================== */
+  var threadFilter = { status: 'aberto', type: '', faction: '' };
+  function findThread(id) { for (var i = 0; i < state.threads.length; i++) if (state.threads[i].id === id) return state.threads[i]; return null; }
+  function threadOfHook(hookId) {
+    for (var i = 0; i < state.threads.length; i++) if (state.threads[i].hookId === hookId) return state.threads[i];
+    var h = findHook(hookId);
+    return h && h.threadId ? findThread(h.threadId) : null; // gancho gerado a partir de um fio
+  }
+  // idade = semanas desde o último avanço do fio ("Mexemos nisso" zera)
+  function threadAge(t) { return t ? Math.max(0, state.week - t.lastTouchWeek) : 0; }
+  function isStale(t) { return t.status === 'aberto' && threadAge(t) >= state.settings.staleWeeks; }
+  // o prazo conta a partir da semana de criação (mais o que foi adiado)
+  function dueWeek(t) { return t.deadline ? t.createdWeek + t.deadline + t.deadlineExtra : null; }
+  function isDue(t) { return t.status === 'aberto' && !!t.deadline && !t.deadlineState && state.week >= dueWeek(t); }
+  function deadlineText(t) {
+    if (!t.deadline) return 'sem prazo';
+    if (t.deadlineState === 'aplicada') return 'consequência já aplicada';
+    if (t.deadlineState === 'ignorada') return 'prazo ignorado';
+    var d = dueWeek(t), left = d - state.week;
+    if (left <= 0) return 'vencido na semana ' + d;
+    return 'vence na semana ' + d + ' (falta' + (left === 1 ? ' 1 semana' : 'm ' + left + ' semanas') + ')';
+  }
+  function sortedThreads(list) {
+    var idx = {};
+    state.threads.forEach(function (t, i) { idx[t.id] = i; });
+    return list.slice().sort(function (a, b) { return (a.createdWeek - b.createdWeek) || (idx[a.id] - idx[b.id]); });
+  }
+  function threadColor(t) { var f = findFaction(t.factionId); return f ? f.color : '#8a8f99'; }
+
+  function threadChips(list, prefix) {
+    if (!list.length) return '';
+    return '<div class="chips">' + (prefix ? '<span class="label" style="align-self:center">' + esc(prefix) + '</span>' : '') +
+      sortedThreads(list).map(function (t) {
+        return '<button type="button" class="chip" style="--c:' + esc(threadColor(t)) + '" data-act="threadopen" data-thread="' + t.id + '" title="' +
+          esc(labelOf(THREAD_STATUSES, t.status) + (t.status === 'aberto' ? ' · parado há ' + threadAge(t) + ' sem.' : '')) + '">' +
+          (isStale(t) ? '⚠ ' : '🧵 ') + esc(t.title) + (t.status === 'aberto' ? '' : ' (' + labelOf(THREAD_STATUSES, t.status).toLowerCase() + ')') + '</button>';
+      }).join('') + '</div>';
+  }
+  function threadSection(list) {
+    return '<div><div class="label">Fios soltos (' + list.length + ')</div>' +
+      (list.length ? '<div style="margin-top:4px">' + threadChips(list) + '</div>' : '<p class="hint">Nenhum fio ligado.</p>') + '</div>';
+  }
+
+  function quickThread() {
+    var inp = $('threadQuick'), title = inp.value.trim();
+    if (!title) { toast('Digite o título do fio.'); inp.focus(); return; }
+    state.threads.push(normalizeThread({ title: title, createdWeek: state.week, lastTouchWeek: state.week }));
+    inp.value = '';
+    commit();
+    toast('Fio criado. Use "Editar" para completar os detalhes quando quiser.');
+  }
+
+  function threadFromHook(h) {
+    return { title: h.hook.length > 140 ? h.hook.slice(0, 137) + '…' : h.hook, type: '',
+      description: [h.event, h.complication ? 'Complicação: ' + h.complication : ''].filter(Boolean).join('\n'),
+      consequence: h.consequence, factionId: h.factionId, npcId: h.npcId, regionId: h.regionId, hookId: h.id };
+  }
+
+  function threadForm(t, preset) {
+    var isNew = !t, d = t || Object.assign({ createdWeek: state.week, status: 'aberto' }, preset || {});
+    function opts(list, val) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+    var npcOpts = [['', 'Nenhum NPC']].concat(state.npcs.slice().sort(byName).map(function (n) { return [n.id, n.name + (n.status === 'vivo' ? '' : ' (' + labelOf(STATUSES, n.status).toLowerCase() + ')')]; }));
+    var regOpts = [['', 'Nenhuma região']].concat(state.regions.slice().sort(byName).map(function (r) { return [r.id, r.name]; }));
+    var body =
+      (preset && preset.hookId ? '<p class="hint">Fio criado a partir de um gancho. Ajuste o que quiser antes de salvar.</p>' : '') +
+      '<label class="field"><span>Título *</span><input type="text" name="title" maxlength="160" value="' + esc(d.title || '') + '"></label>' +
+      '<div class="grid2"><label class="field"><span>Tipo</span><select name="type">' + opts([['', 'Sem tipo']].concat(THREAD_TYPES), d.type || '') + '</select></label>' +
+      '<label class="field"><span>Status</span><select name="status">' + opts(THREAD_STATUSES, d.status || 'aberto') + '</select></label></div>' +
+      '<label class="field"><span>Descrição</span><textarea name="description" rows="3">' + esc(d.description || '') + '</textarea></label>' +
+      '<div class="grid3"><label class="field"><span>Facção</span><select name="factionId">' + opts(factionOptions('Nenhuma facção'), d.factionId || '') + '</select></label>' +
+      (state.npcs.length ? '<label class="field"><span>NPC</span><select name="npcId">' + opts(npcOpts, d.npcId || '') + '</select></label>' : '') +
+      (state.regions.length ? '<label class="field"><span>Região</span><select name="regionId">' + opts(regOpts, d.regionId || '') + '</select></label>' : '') + '</div>' +
+      '<div class="grid2"><label class="field"><span>Semana de criação</span><input type="number" name="createdWeek" min="0" value="' + (d.createdWeek || 0) + '"></label>' +
+      '<label class="field"><span>Prazo em semanas (opcional)</span><input type="number" name="deadline" min="1" max="520" value="' + (d.deadline || '') + '" placeholder="sem prazo"></label></div>' +
+      '<label class="field"><span>Consequência (se o prazo vencer ou ninguém agir)</span><textarea name="consequence" rows="2">' + esc(d.consequence || '') + '</textarea></label>' +
+      '<label class="field"><span>Desfecho</span><textarea name="outcome" rows="2" placeholder="Como o fio terminou (quando for resolvido ou abandonado)">' + esc(d.outcome || '') + '</textarea></label>' +
+      (isNew ? '' : '<p class="hint">Parado há ' + threadAge(t) + ' semana(s). Prazo: ' + esc(deadlineText(t)) + '. Mudar a semana de criação ou o prazo reinicia a contagem do prazo.</p>');
+    openModal(isNew ? 'Novo fio solto' : 'Editar fio solto', body, function (form) {
+      var el = form.elements;
+      var data = {
+        title: el['title'].value.trim(), type: el['type'].value, status: el['status'].value,
+        description: el['description'].value.trim(), consequence: el['consequence'].value.trim(), outcome: el['outcome'].value.trim(),
+        factionId: el['factionId'].value, npcId: el['npcId'] ? el['npcId'].value : '', regionId: el['regionId'] ? el['regionId'].value : '',
+        createdWeek: Math.max(0, Math.round(Number(el['createdWeek'].value) || 0)),
+        deadline: el['deadline'].value.trim() === '' ? null : Math.round(Number(el['deadline'].value))
+      };
+      if (!data.title) return 'Dê um título ao fio.';
+      if (data.deadline != null && !(data.deadline >= 1)) return 'O prazo precisa ser de 1 semana ou mais (ou deixe em branco).';
+      if (isNew) {
+        data.lastTouchWeek = Math.min(data.createdWeek, state.week);
+        data.hookId = (preset && preset.hookId) || '';
+        state.threads.push(normalizeThread(data));
+        if (data.hookId) { var hk = findHook(data.hookId); if (hk) hk.threadId = state.threads[state.threads.length - 1].id; }
+        toast('Fio criado.');
+      } else {
+        var timing = data.createdWeek !== t.createdWeek || data.deadline !== t.deadline;
+        var nt = normalizeThread(Object.assign({}, t, data));
+        if (timing) { nt.deadlineState = ''; nt.deadlineExtra = 0; }
+        if (nt.createdWeek > t.lastTouchWeek) nt.lastTouchWeek = Math.min(nt.createdWeek, state.week);
+        Object.keys(nt).forEach(function (k) { t[k] = nt[k]; });
+        toast('Fio atualizado.');
+      }
+      commit();
+    }, isNew ? 'Criar fio' : 'Salvar');
+  }
+
+  function touchThread(t) {
+    if (!t) return;
+    t.lastTouchWeek = state.week;
+    commit();
+    toast('Contagem de "' + t.title + '" zerada.');
+  }
+
+  function setThreadStatus(t, status) {
+    if (!t || !validKey(THREAD_STATUSES, status) || t.status === status) return;
+    t.status = status;
+    if (status === 'aberto') t.lastTouchWeek = state.week;
+    commit();
+    if (status === 'aberto') { toast('Fio reaberto.'); return; }
+    openModal('Fio ' + labelOf(THREAD_STATUSES, status).toLowerCase() + ': ' + t.title,
+      '<label class="field"><span>Desfecho (opcional)</span><textarea name="outcome" rows="3" placeholder="Como isso terminou?">' + esc(t.outcome || '') + '</textarea></label>',
+      function (form) { t.outcome = form.elements['outcome'].value.trim(); commit(); toast('Desfecho salvo.'); }, 'Salvar desfecho');
+  }
+
+  // Prazo vencido: aplicar a consequência (vai para a crônica), adiar ou ignorar.
+  function processDeadlines() {
+    if ($('modalRoot').innerHTML || !deadlineQueue.length) return;
+    var t = findThread(deadlineQueue.shift());
+    if (!t || !isDue(t)) { processDeadlines(); return; }
+    deadlinePrompt(t);
+  }
+  function deadlineBucket() {
+    var w = state.week > 0 ? getWeek(state.week, false) : null;
+    return w && w.rolled ? w : getWeek(state.week + 1, true);
+  }
+  function deadlinePrompt(t) {
+    if (!isDue(t)) return;
+    var f = findFaction(t.factionId);
+    var body =
+      '<p style="margin:0">' + (t.type ? '<span class="badge">' + esc(labelOf(THREAD_TYPES, t.type)) + '</span> ' : '') +
+        'O prazo de <b>' + esc(t.title) + '</b> venceu na semana ' + dueWeek(t) + '.</p>' +
+      (t.description ? '<p class="hint" style="font-size:14px;white-space:pre-wrap">' + esc(t.description) + '</p>' : '') +
+      '<div><div class="label">Consequência</div><p style="margin:2px 0 0;white-space:pre-wrap">' + (t.consequence ? esc(t.consequence) : '<span class="hint">Nenhuma consequência escrita.</span>') + '</p></div>' +
+      '<p style="margin:0">A consequência acontece?</p>' +
+      '<label class="field"><span>Se adiar, por quantas semanas?</span><input type="number" name="delay" min="1" max="52" value="2"></label>' +
+      '<p class="hint">Aplicar registra na crônica. Cancelar deixa para decidir depois (botão "Decidir" no fio).</p>';
+    var form = openModal('⏳ Prazo vencido' + (f ? ' — ' + f.name : ''), body, function () {
+      t.deadlineState = 'aplicada';
+      var e = { id: uid(), type: 'fio', factionId: f ? f.id : '', name: f ? f.name : 'Fio solto', color: f ? f.color : '#b082e6',
+        roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: null,
+        text: 'Prazo vencido de "' + t.title + '": ' + (t.consequence || 'a consequência acontece.'),
+        npcIds: t.npcId && findNpc(t.npcId) ? [t.npcId] : [], regionId: t.regionId, threadId: t.id };
+      deadlineBucket().entries.push(e);
+      commit();
+      toast('Consequência aplicada e registrada na crônica.');
+    }, 'Aplicar consequência');
+    var foot = form.querySelector('.modal-foot');
+    foot.insertAdjacentHTML('afterbegin', '<button type="button" data-delay>Adiar</button><button type="button" data-ignore>Ignorar</button>');
+    foot.querySelector('[data-delay]').addEventListener('click', function () {
+      var n = Math.round(Number(form.elements['delay'].value));
+      if (!(n >= 1)) { toast('Informe 1 semana ou mais.'); return; }
+      t.deadlineExtra = state.week + n - (t.createdWeek + t.deadline);
+      closeModal(); commit();
+      toast('Prazo adiado: agora vence na semana ' + dueWeek(t) + '.');
+    });
+    foot.querySelector('[data-ignore]').addEventListener('click', function () {
+      t.deadlineState = 'ignorada';
+      closeModal(); commit();
+      toast('Prazo ignorado. O fio continua aberto.');
+    });
+  }
+
+  function threadCardHTML(t) {
+    var f = findFaction(t.factionId), n = t.npcId ? findNpc(t.npcId) : null, r = t.regionId ? findRegion(t.regionId) : null;
+    var age = threadAge(t), stale = isStale(t), due = isDue(t);
+    var cls = 'thread-card st-' + t.status + (stale ? ' stale' : '') + (due ? ' due' : '');
+    var meta = '<div class="hook-meta">' +
+      (t.type ? '<span class="badge">' + esc(labelOf(THREAD_TYPES, t.type)) + '</span>' : '') +
+      '<span class="badge th-st-' + t.status + '">' + esc(labelOf(THREAD_STATUSES, t.status)) + '</span>' +
+      (f ? '<span class="badge" style="color:' + esc(f.color) + '">' + esc(f.name) + '</span>' : '') +
+      (n ? '<button type="button" class="chip st-' + esc(n.status) + '" data-act="npcopen" data-npc="' + n.id + '">👤 ' + esc(n.name) + '</button>' : '') +
+      (r ? '<button type="button" class="chip" style="--c:' + esc(regionColor(r)) + '" data-act="regionopen" data-region="' + r.id + '">📍 ' + esc(r.name) + '</button>' : '') + '</div>';
+    var timeline = '<div class="age' + (due ? ' due' : stale ? ' stale' : '') + '">Criado na semana ' + t.createdWeek +
+      (t.status === 'aberto' ? ' · ' + (stale ? '⚠ ' : '') + 'parado há ' + age + ' semana' + (age === 1 ? '' : 's') : '') +
+      ' · prazo: ' + esc(deadlineText(t)) + '</div>';
+    var actions = '<div class="actions">' +
+      (t.status === 'aberto' ? '<button class="small primary" data-act="threadtouch" data-thread="' + t.id + '" title="Zera a contagem de semanas parado">✋ Mexemos nisso</button>' : '') +
+      (due ? '<button class="small danger" data-act="threaddue" data-thread="' + t.id + '">⏳ Decidir prazo</button>' : '') +
+      '<select data-thread-status="' + t.id + '" aria-label="Status do fio" style="flex:1;min-width:120px">' +
+        THREAD_STATUSES.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === t.status ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<button class="small" data-act="threadopen" data-thread="' + t.id + '">Editar</button>' +
+      '<button class="small danger" data-act="threaddel" data-thread="' + t.id + '">Excluir</button></div>';
+    return '<article class="' + cls + '" style="--c:' + esc(threadColor(t)) + '" data-thread-card="' + t.id + '">' +
+      '<h3>' + esc(t.title) + '</h3>' + timeline +
+      (t.description ? '<p>' + esc(t.description) + '</p>' : '') +
+      (t.consequence ? '<div><div class="label">Consequência</div><p>' + esc(t.consequence) + '</p></div>' : '') +
+      (t.outcome ? '<div><div class="label">Desfecho</div><p>' + esc(t.outcome) + '</p></div>' : '') +
+      meta + actions + '</article>';
+  }
+
+  function filteredThreads() {
+    return sortedThreads(state.threads.filter(function (t) {
+      if (threadFilter.status && t.status !== threadFilter.status) return false;
+      if (threadFilter.type === '__none' ? t.type !== '' : (threadFilter.type && t.type !== threadFilter.type)) return false;
+      if (threadFilter.faction === '__none' ? t.factionId !== '' : (threadFilter.faction && t.factionId !== threadFilter.faction)) return false;
+      return true;
+    }));
+  }
+  function renderThreadList() {
+    var list = filteredThreads();
+    $('threadList').innerHTML = list.length ? list.map(threadCardHTML).join('') :
+      '<div class="empty">' + (state.threads.length ? 'Nenhum fio com esses filtros.' :
+        'Nenhum fio solto ainda. Anote promessas, mistérios, dívidas, ameaças e pistas: só o título é obrigatório.') + '</div>';
+  }
+  function renderThreadsTab() {
+    function count(fn) { return state.threads.filter(fn).length; }
+    threadFilter.status = fillSelect($('threadFilterStatus'), [['', 'Todos os status (' + state.threads.length + ')']].concat(THREAD_STATUSES.map(function (o) {
+      return [o[0], o[1] + ' (' + count(function (t) { return t.status === o[0]; }) + ')'];
+    })), threadFilter.status);
+    threadFilter.type = fillSelect($('threadFilterType'), [['', 'Todos os tipos'], ['__none', 'Sem tipo']].concat(THREAD_TYPES), threadFilter.type);
+    threadFilter.faction = fillSelect($('threadFilterFaction'), [['', 'Todas as facções'], ['__none', 'Sem facção']].concat(state.factions.map(function (f) { return [f.id, f.name]; })), threadFilter.faction);
+    if (document.activeElement !== $('staleWeeks')) $('staleWeeks').value = state.settings.staleWeeks;
+    var open = count(function (t) { return t.status === 'aberto'; }), alert = count(function (t) { return isStale(t) || isDue(t); });
+    $('threadCount').textContent = open ? '(' + open + (alert ? ' ⚠' : '') + ')' : '';
+    renderThreadList();
+  }
+
+  /* ----- ganchos a partir de fios parados ----- */
+  function threadSuggestion(t, tpl, usedNpcs) {
+    var f = findFaction(t.factionId);
+    var pf = f || { id: '', name: 'uma força desconhecida', objective: '' };
+    var npc = t.npcId && isFree(findNpc(t.npcId)) ? findNpc(t.npcId) : null;
+    if (!npc && f) {
+      var own = state.npcs.filter(function (n) { return n.factionId === f.id && isFree(n); });
+      var fresh = own.filter(function (n) { return (usedNpcs || []).indexOf(n.id) < 0; });
+      npc = fresh.length ? pick(fresh) : own.length ? pick(own) : null;
+    }
+    var region = t.regionId ? findRegion(t.regionId) : null;
+    if (!region && npc && npc.regionId) region = findRegion(npc.regionId);
+    if (!region && f && regionsOf(f.id).length) region = pick(regionsOf(f.id));
+    if (!region && state.regions.length) region = pick(state.regions);
+    var age = threadAge(t);
+    function fill(text) {
+      return fillHook(String(text || '').replace(/\{fio\}/gi, t.title).replace(/\{idade\}/gi, String(age))
+        .replace(/\{consequencia\}/gi, t.consequence || 'o problema cresce em silêncio e volta maior.'), pf, npc, region);
+    }
+    return { week: state.week, kind: 'fio', tplKey: tpl.key, threadId: t.id, entryId: '',
+      event: 'Fio solto parado há ' + age + ' semana' + (age === 1 ? '' : 's') + ': ' + t.title + (t.type ? ' (' + labelOf(THREAD_TYPES, t.type) + ')' : '') +
+        '. Prazo: ' + deadlineText(t) + '.',
+      hook: fill(tpl.hook), complication: fill(tpl.complication), consequence: fill(tpl.consequence),
+      factionId: f ? f.id : '', npcId: npc ? npc.id : '', regionId: region ? region.id : '' };
+  }
+  function generateThreadHooks() {
+    var stale = state.threads.filter(isStale).sort(function (a, b) { return threadAge(b) - threadAge(a); }).slice(0, 3);
+    if (!stale.length) { toast('Nenhum fio aberto parado há ' + state.settings.staleWeeks + ' semanas ou mais.'); return; }
+    var used = [], usedNpcs = [];
+    suggestions = stale.map(function (t) {
+      var pool = templatePool('fio').filter(function (x) { return used.indexOf(x.key) < 0; });
+      var tpl = pick(pool);
+      used.push(tpl.key);
+      var sg = threadSuggestion(t, tpl, usedNpcs);
+      if (sg.npcId) usedNpcs.push(sg.npcId);
+      return sg;
+    });
+    renderHookSuggestions();
+    toast(suggestions.length + ' gancho(s) gerado(s) a partir de fios parados.');
   }
 
   /* ===================== IMPORTAR / EXPORTAR ===================== */
@@ -2366,6 +2760,28 @@
     if (!confirm('Apagar todas as facções e a crônica e começar um mundo novo? (Exporte antes se quiser guardar.)')) return;
     state = emptyState(); editingEntry = null; taggingEntry = null; resetUI(); lastJob = replaceImages({}); commit(); toast('Mundo novo criado.');
   });
+  $('threadQuick').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); quickThread(); } });
+  $('staleWeeks').addEventListener('change', function (ev) {
+    var v = Math.round(Number(ev.target.value));
+    state.settings.staleWeeks = isFinite(v) && v >= 1 ? Math.min(52, v) : 4;
+    commit();
+  });
+  [['threadFilterStatus', 'status'], ['threadFilterType', 'type'], ['threadFilterFaction', 'faction']].forEach(function (p) {
+    $(p[0]).addEventListener('change', function (ev) { threadFilter[p[1]] = ev.target.value; renderThreadList(); });
+  });
+  // chips de fios dentro das fichas (modais)
+  $('modalRoot').addEventListener('click', function (ev) {
+    var c = ev.target.closest('[data-act=threadopen]');
+    if (!c) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var t = findThread(c.dataset.thread);
+    closeModal();
+    if (t) threadForm(t);
+  }, true);
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.dataset && t.dataset.threadStatus) setThreadStatus(findThread(t.dataset.threadStatus), t.value);
+  });
   $('hookWeek').addEventListener('change', function (ev) { hookWeekSel = Number(ev.target.value); });
   $('hookFilter').addEventListener('change', function (ev) { hookFilter = ev.target.value; renderHookList(); });
   document.addEventListener('change', function (ev) {
@@ -2436,6 +2852,24 @@
       case 'npcquick': npcForm(null, quickNpc()); break;
       case 'npcopen': npcSheet(b.dataset.npc); break;
       case 'hookgen': generateHooks(Number($('hookWeek').value)); break;
+      case 'hookthreads': generateThreadHooks(); break;
+      case 'hook2thread':
+        var h2 = findHook(b.dataset.id);
+        if (h2) { var linkedT = threadOfHook(h2.id); if (linkedT) threadForm(linkedT); else threadForm(null, threadFromHook(h2)); }
+        break;
+      case 'threadquick': quickThread(); break;
+      case 'threadnew': threadForm(null); break;
+      case 'threadopen': if (findThread(b.dataset.thread)) threadForm(findThread(b.dataset.thread)); break;
+      case 'threadtouch': touchThread(findThread(b.dataset.thread)); break;
+      case 'threaddue': if (findThread(b.dataset.thread)) deadlinePrompt(findThread(b.dataset.thread)); break;
+      case 'threaddel':
+        var td = findThread(b.dataset.thread);
+        if (td && confirm('Excluir o fio "' + td.title + '"?')) {
+          state.threads = state.threads.filter(function (x) { return x.id !== td.id; });
+          state.hooks.forEach(function (x) { if (x.threadId === td.id) x.threadId = ''; });
+          commit(); toast('Fio excluído.');
+        }
+        break;
       case 'briefcopy':
         var bw = b.dataset.week != null ? Number(b.dataset.week) : Number($('hookWeek').value);
         if (!getWeek(bw, false)) { toast('Nenhuma semana com acontecimentos para resumir.'); break; }
@@ -2497,6 +2931,8 @@
     weekBrief: function (n) { return weekBrief(n); },
     suggestions: function () { return clone(suggestions); },
     generateHooks: function (n) { generateHooks(n); return clone(suggestions); },
+    generateThreadHooks: function () { generateThreadHooks(); return clone(suggestions); },
+    threadAge: function (id) { return threadAge(findThread(id)); },
     view: function () { var m = currentMap(); return m ? clone(mapView[m.id] || null) : null; },
     deleteFaction: function (id) { var n = deleteFaction(id); commit(); return n; },
     setState: function (s) { state = normalizeState(s); commit(); }

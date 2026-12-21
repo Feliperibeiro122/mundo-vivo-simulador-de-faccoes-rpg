@@ -1,0 +1,257 @@
+// Testes do módulo de fios soltos: node tests/test-fios.js
+const fs = require('fs');
+const os = require('os');
+const nodePath = require('path');
+const { chromium } = require('playwright');
+const FILE = 'file://' + nodePath.resolve(__dirname, '..', 'mundo-vivo.html');
+const TMP = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'mundo-vivo-fios-'));
+let pass = 0, fail = 0;
+function ok(c, m) { if (c) { pass++; console.log('  ok  ', m); } else { fail++; console.log('  FALHA', m); } }
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('dialog', d => d.accept());
+  const S = () => page.evaluate(() => MundoVivo.getState());
+  const T = async title => (await S()).threads.find(t => t.title === title);
+  // passa uma semana com dados baixos (sem conclusões) e fecha perguntas que não são de prazo
+  const week = async () => { await page.evaluate(() => MundoVivo.passWeek(() => 3)); await page.waitForTimeout(30); };
+  await page.goto(FILE);
+
+  console.log('1. Backup antigo (sem fios)');
+  const OLD = { version: 4, week: 3, factions: [{ id: 'f1', name: 'Guilda', color: '#aa3344', strength: 3, clockSize: 6, progress: 2 }],
+    chronicle: [], npcs: [], maps: [], regions: [], hooks: [{ id: 'h1', hook: 'Um gancho antigo.', factionId: 'f1' }], hookTemplates: [] };
+  await page.evaluate(b => localStorage.setItem('mundoVivo.v1', JSON.stringify(b)), OLD);
+  await page.reload();
+  let s = await S();
+  ok(s.week === 3 && s.hooks.length === 1 && s.threads.length === 0 && s.settings.staleWeeks === 4, 'dados salvos antigos abrem sem fios, com "parado" em 4 semanas');
+  await page.click('#btnReset');
+  const oldFile = nodePath.join(TMP, 'antigo.json'); fs.writeFileSync(oldFile, JSON.stringify(OLD));
+  await page.setInputFiles('#fileImport', oldFile);
+  await page.waitForFunction(() => MundoVivo.getState().hooks.length === 1); await page.evaluate(() => MundoVivo.lastJob());
+  s = await S();
+  ok(s.week === 3 && s.factions[0].progress === 2 && s.threads.length === 0 && s.hooks[0].threadId === '', 'backup JSON antigo importado');
+
+  console.log('2. Criar fio só com título');
+  await page.click('#tabs [data-tab=threads]');
+  ok(await page.isVisible('#colThreads') && !(await page.isVisible('#colFactions')), 'aba "Fios soltos" aberta');
+  await page.fill('#threadQuick', 'Quem roubou o sino da capela?');
+  await page.press('#threadQuick', 'Enter');
+  let t1 = await T('Quem roubou o sino da capela?');
+  ok(t1 && t1.status === 'aberto' && t1.type === '' && t1.createdWeek === 3 && t1.deadline === null && t1.factionId === '', 'fio criado só com título (semana 3, sem tipo, sem prazo)');
+  ok(await page.locator('.thread-card').count() === 1 && (await page.inputValue('#threadQuick')) === '', 'aparece na lista e o campo é limpo');
+  await page.click('[data-act=threadquick]');
+  ok((await page.textContent('#toast')).includes('Digite o título') && (await S()).threads.length === 1, 'título vazio é recusado');
+  await page.click('[data-act=threadnew]');
+  await page.click('.modal button[type=submit]');
+  ok((await page.textContent('#toast')).includes('título') && await page.isVisible('.modal'), 'formulário completo também exige o título');
+  await page.click('.modal [data-close]');
+
+  console.log('3. Fio completo com ligações (exemplo de Runeterra)');
+  await page.click('#btnExample');
+  await page.click('#tabs [data-tab=threads]');
+  await page.click('[data-act=threadnew]');
+  await page.fill('.modal [name=title]', 'Dívida com a Rosa Negra');
+  await page.selectOption('.modal [name=type]', 'divida');
+  await page.fill('.modal [name=description]', 'O grupo deve um favor a Lady Ysolde.');
+  await page.selectOption('.modal [name=factionId]', { label: 'A Rosa Negra' });
+  await page.selectOption('.modal [name=npcId]', { label: 'Corvo' });
+  await page.selectOption('.modal [name=regionId]', { label: 'Catacumbas da Cidade Imortal' });
+  await page.fill('.modal [name=deadline]', '2');
+  await page.fill('.modal [name=consequence]', 'A Rosa sequestra um aliado do grupo.');
+  await page.click('.modal button[type=submit]');
+  s = await S();
+  let td = s.threads.find(t => t.title === 'Dívida com a Rosa Negra');
+  const rosa = s.factions.find(f => f.name === 'A Rosa Negra');
+  ok(td && td.type === 'divida' && td.factionId === rosa.id && td.npcId && td.regionId && td.deadline === 2 && td.createdWeek === 0, 'todos os campos salvos');
+  await page.fill('#threadQuick', 'Ameaça sem prazo'); await page.press('#threadQuick', 'Enter');
+  await page.fill('#threadQuick', 'Promessa ao ferreiro'); await page.press('#threadQuick', 'Enter');
+  await page.click('[data-act=threadopen] >> text=Editar >> nth=2');
+  await page.fill('.modal [name=deadline]', '2');
+  await page.fill('.modal [name=consequence]', 'O ferreiro conta tudo aos Executores.');
+  await page.click('.modal button[type=submit]');
+  ok((await T('Promessa ao ferreiro')).deadline === 2, 'prazo adicionado pela edição');
+
+  console.log('4. Fios nos cards de facção e nas fichas');
+  await page.click('#tabs [data-tab=factions]');
+  ok(await page.locator('.card', { hasText: 'A Rosa Negra' }).locator('[data-act=threadopen]', { hasText: 'Dívida com a Rosa Negra' }).count() === 1, 'card da facção mostra o fio');
+  await page.locator('.card', { hasText: 'A Rosa Negra' }).locator('.chip', { hasText: 'Corvo' }).click();
+  ok((await page.textContent('.modal')).includes('Fios soltos (1)'), 'ficha do NPC mostra o fio');
+  await page.click('.modal [data-act=threadopen]');
+  ok((await page.textContent('.modal h2')) === 'Editar fio solto' && (await page.inputValue('.modal [name=title]')) === 'Dívida com a Rosa Negra', 'clicar no fio dentro da ficha abre o fio');
+  await page.click('.modal [data-close]');
+  await page.click('#tabs [data-tab=map]');
+  await page.click('.region-row >> text=Catacumbas da Cidade Imortal');
+  ok((await page.textContent('.modal')).includes('Fios soltos (1)') && (await page.textContent('.modal')).includes('Dívida com a Rosa Negra'), 'ficha da região mostra o fio');
+  await page.click('.modal button[type=submit]');
+
+  console.log('5. Idade, "Mexemos nisso" e destaque de parados');
+  await page.click('#tabs [data-tab=threads]');
+  await page.fill('#staleWeeks', '2'); await page.dispatchEvent('#staleWeeks', 'change');
+  ok((await S()).settings.staleWeeks === 2, 'limite de "parado" configurável');
+  await week();
+  ok(await page.evaluate(id => MundoVivo.threadAge(id), td.id) === 1, 'idade 1 depois de uma semana');
+  ok(await page.locator('.thread-card.stale').count() === 0, 'ainda não destacado');
+  await week();
+  // prazo de 2 semanas venceu agora (semana 2): a pergunta aparece
+  await page.waitForSelector('.modal');
+  ok((await page.textContent('.modal h2')).includes('Prazo vencido') && (await page.textContent('.modal')).includes('A Rosa sequestra um aliado'), 'prazo vencido: pergunta se a consequência acontece');
+
+  console.log('6. Vencer prazo: aplicar, desfazer, adiar, ignorar');
+  const due1 = (await page.textContent('.modal')).includes('Dívida com a Rosa Negra') ? 'Dívida com a Rosa Negra' : 'Promessa ao ferreiro';
+  const due2 = due1 === 'Dívida com a Rosa Negra' ? 'Promessa ao ferreiro' : 'Dívida com a Rosa Negra';
+  await page.click('.modal button[type=submit]'); // aplicar
+  await page.waitForSelector('.modal');
+  ok((await page.textContent('.modal')).includes(due2), 'segunda pergunta para o outro fio vencido');
+  await page.click('.modal [data-close]'); // decidir depois
+  s = await S();
+  ok((await T(due1)).deadlineState === 'aplicada', 'consequência aplicada');
+  const wk2 = s.chronicle.find(w => w.week === 2);
+  ok(wk2.entries.some(e => e.type === 'fio' && e.text.startsWith('Prazo vencido de "' + due1 + '"')), 'consequência registrada na crônica da semana 2');
+  ok(await page.locator('.thread-card.stale').count() === 3 && await page.locator('.thread-card.due').count() === 1, 'os 3 fios parados há 2 semanas destacados; o vencido sem decisão marcado');
+  ok(await page.locator('[data-thread-card] [data-act=threaddue]').count() === 1, 'botão "Decidir prazo" no fio ainda não decidido');
+  // mexer num fio depois da semana e desfazer
+  const ameaca = await T('Ameaça sem prazo');
+  await page.click('[data-thread-card="' + ameaca.id + '"] [data-act=threadtouch]');
+  ok(await page.evaluate(id => MundoVivo.threadAge(id), ameaca.id) === 0, '"Mexemos nisso" zera a idade');
+  await page.click('#btnUndo');
+  s = await S();
+  ok(s.week === 1, 'semana desfeita (volta para 1)');
+  ok((await T(due1)).deadlineState === '' && !s.chronicle.some(w => w.entries.some(e => e.type === 'fio')), 'desfazer apagou a consequência aplicada e o registro');
+  ok((await T('Ameaça sem prazo')).lastTouchWeek === 0 && await page.evaluate(id => MundoVivo.threadAge(id), ameaca.id) === 1, '"Mexemos nisso" daquela semana também foi desfeito');
+  ok(!(await page.isVisible('.modal')) && await page.locator('.thread-card.due').count() === 0, 'nenhum prazo vencido depois de desfazer');
+  await week();
+  await page.waitForSelector('.modal');
+  ok((await page.textContent('.modal')).includes('Prazo vencido'), 'ao passar a semana de novo, a pergunta volta');
+  const first = (await page.textContent('.modal')).includes('Dívida com a Rosa Negra') ? 'Dívida com a Rosa Negra' : 'Promessa ao ferreiro';
+  const second = first === 'Dívida com a Rosa Negra' ? 'Promessa ao ferreiro' : 'Dívida com a Rosa Negra';
+  await page.fill('.modal [name=delay]', '3');
+  await page.click('.modal [data-delay]');
+  await page.waitForSelector('.modal');
+  await page.click('.modal [data-ignore]');
+  s = await S();
+  const tf = await T(first), ts = await T(second);
+  ok(tf.deadlineState === '' && tf.createdWeek + tf.deadline + tf.deadlineExtra === 5, 'adiar 3 semanas: agora vence na semana 5');
+  ok(ts.deadlineState === 'ignorada' && ts.status === 'aberto', 'ignorar: sem consequência, fio continua aberto');
+  ok(!s.chronicle.some(w => w.entries.some(e => e.type === 'fio')), 'adiar e ignorar não escrevem na crônica');
+  for (let i = 0; i < 3; i++) await week();
+  await page.waitForSelector('.modal');
+  ok((await page.textContent('.modal')).includes(first), 'o prazo adiado vence de novo na semana 5');
+  await page.click('.modal button[type=submit]');
+  ok((await S()).chronicle.find(w => w.week === 5).entries.some(e => e.type === 'fio'), 'aplicada na semana 5');
+
+  console.log('7. Ganchos a partir de fios parados');
+  await page.click('#tabs [data-tab=hooks]');
+  await page.click('[data-act=hookthreads]');
+  let sug = await page.evaluate(() => MundoVivo.suggestions());
+  s = await S();
+  ok(sug.length === 3 && sug.every(x => x.threadId && x.kind === 'fio'), '3 ganchos de fios parados');
+  ok(sug.every(x => ['hook', 'complication', 'consequence'].every(k => x[k] && !/[{}]/.test(x[k]))) && new Set(sug.map(x => x.tplKey)).size === 3, 'lacunas preenchidas e modelos diferentes');
+  ok(sug.every(x => !x.npcId || s.npcs.find(n => n.id === x.npcId).status === 'vivo'), 'só NPCs livres');
+  const ages = sug.map(x => +x.event.match(/parado há (\d+)/)[1]);
+  ok(ages.every((a, i) => i === 0 || ages[i - 1] >= a), 'os mais parados primeiro: ' + ages.join(', '));
+  console.log('      ex.: ' + sug[0].hook);
+  const k0 = sug[0].tplKey;
+  await page.click('#hookSuggestions [data-act=sugreroll] >> nth=0');
+  ok((await page.evaluate(() => MundoVivo.suggestions()))[0].tplKey !== k0, 'sortear outro funciona para fios');
+  await page.click('#hookSuggestions [data-act=sugsave] >> nth=0');
+  s = await S();
+  const hookFromThread = s.hooks[s.hooks.length - 1];
+  ok(hookFromThread.threadId, 'gancho guardado lembra de qual fio veio');
+  ok(await page.locator('[data-hook="' + hookFromThread.id + '"] [data-act=hook2thread]', { hasText: 'Ver fio' }).count() === 1, 'e mostra "Ver fio"');
+  await page.evaluate(() => { const st = MundoVivo.getState(); st.threads.forEach(t => t.lastTouchWeek = st.week); MundoVivo.setState(st); });
+  await page.click('[data-act=hookthreads]');
+  ok((await page.textContent('#toast')).includes('Nenhum fio aberto parado'), 'sem fios parados, avisa');
+
+  console.log('8. Transformar gancho em fio');
+  await page.selectOption('#hookWeek', '5');
+  await page.click('[data-act=hookgen]');
+  await page.click('#hookSuggestions [data-act=sugsave] >> nth=0');
+  s = await S();
+  const hk = s.hooks[s.hooks.length - 1];
+  await page.click('[data-hook="' + hk.id + '"] [data-act=hook2thread]');
+  ok((await page.inputValue('.modal [name=title]')) === hk.hook && (await page.inputValue('.modal [name=consequence]')) === hk.consequence, 'formulário vem preenchido com o gancho');
+  await page.selectOption('.modal [name=type]', 'ameaca');
+  await page.click('.modal button[type=submit]');
+  s = await S();
+  const fromHook = s.threads.find(t => t.hookId === hk.id);
+  ok(fromHook && fromHook.factionId === hk.factionId && fromHook.npcId === hk.npcId && fromHook.regionId === hk.regionId && fromHook.createdWeek === 5, 'fio criado com facção, NPC e região do gancho');
+  ok(await page.locator('[data-hook="' + hk.id + '"] [data-act=hook2thread]', { hasText: 'Ver fio' }).count() === 1, 'gancho passa a mostrar "Ver fio"');
+
+  console.log('9. Resumo da semana com fios');
+  await page.click('#briefCopyHooks');
+  await page.waitForFunction(() => document.querySelector('#toast').textContent === 'Resumo copiado!');
+  const brief = await page.evaluate(() => navigator.clipboard.readText());
+  ok(brief.includes('FIOS SOLTOS ABERTOS') && brief.includes('[Dívida] Dívida com a Rosa Negra — parado há'), 'resumo lista os fios abertos com tipo e idade');
+  ok(brief.includes('prazo: consequência já aplicada') && brief.includes('prazo: prazo ignorado') && brief.includes('Quem roubou o sino') === false && brief.includes('prazo: sem prazo'), 'com situação do prazo');
+  ok(brief.includes('Consequência: A Rosa sequestra um aliado do grupo.') && brief.includes('Consequência: não definida'), 'com consequência');
+  ok(brief.indexOf('FIOS SOLTOS ABERTOS') < brief.indexOf('GANCHOS DISPONÍVEIS') && brief.trim().endsWith('consequência se os jogadores ignorarem.'), 'antes dos ganchos, e o texto final continua no fim');
+  fs.writeFileSync(nodePath.join(TMP, 'resumo.txt'), brief);
+
+  console.log('10. Status, desfecho e filtros');
+  await page.click('#tabs [data-tab=threads]');
+  const prom = await T('Promessa ao ferreiro');
+  await page.selectOption('[data-thread-status="' + prom.id + '"]', 'resolvido');
+  await page.waitForSelector('.modal');
+  await page.fill('.modal [name=outcome]', 'O grupo pagou o ferreiro com prata élfica.');
+  await page.click('.modal button[type=submit]');
+  ok((await T('Promessa ao ferreiro')).status === 'resolvido' && (await T('Promessa ao ferreiro')).outcome.includes('prata élfica'), 'resolvido com desfecho');
+  ok(await page.locator('[data-thread-card="' + prom.id + '"]').count() === 0, 'filtro padrão mostra só os abertos');
+  await page.selectOption('#threadFilterStatus', '');
+  const titles = await page.locator('.thread-card h3').allTextContents();
+  s = await S();
+  const expected = s.threads.slice().sort((a, b) => a.createdWeek - b.createdWeek).map(t => t.title);
+  ok(JSON.stringify(titles) === JSON.stringify(expected), 'mais antigos primeiro: ' + titles.join(' | '));
+  await page.selectOption('#threadFilterType', 'divida');
+  ok((await page.locator('.thread-card h3').allTextContents()).join() === 'Dívida com a Rosa Negra', 'filtro por tipo');
+  await page.selectOption('#threadFilterType', '');
+  await page.selectOption('#threadFilterFaction', rosa.id);
+  ok((await page.locator('.thread-card h3').allTextContents()).every(x => s.threads.find(t => t.title === x).factionId === rosa.id), 'filtro por facção');
+  await page.selectOption('#threadFilterFaction', '__none');
+  ok(await page.locator('.thread-card').count() === s.threads.filter(t => !t.factionId).length, 'filtro "sem facção"');
+  await page.selectOption('#threadFilterFaction', '');
+
+  console.log('11. Excluir facção, NPC e região só remove a ligação');
+  s = await S();
+  td = s.threads.find(t => t.title === 'Dívida com a Rosa Negra');
+  await page.evaluate(({ n, r }) => { const st = MundoVivo.getState(); st.npcs = st.npcs.filter(x => x.id !== n); st.regions = st.regions.filter(x => x.id !== r); MundoVivo.setState(st); }, { n: td.npcId, r: td.regionId });
+  await page.evaluate(id => MundoVivo.deleteFaction(id), rosa.id);
+  const after = await T('Dívida com a Rosa Negra');
+  ok(after && after.factionId === '' && after.npcId === '' && after.regionId === '' && after.consequence.includes('sequestra'), 'fio continua, sem as ligações');
+
+  console.log('12. Exportar e importar com fios');
+  const snap = JSON.stringify(await S());
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnExport')]);
+  const out = nodePath.join(TMP, 'com-fios.json'); await dl.saveAs(out);
+  const exp = JSON.parse(fs.readFileSync(out, 'utf8'));
+  ok(exp.threads.length === (await S()).threads.length && exp.settings.staleWeeks === 2, 'JSON exportado tem os fios e a configuração');
+  await page.click('#btnReset'); await page.evaluate(() => MundoVivo.lastJob());
+  await page.setInputFiles('#fileImport', out);
+  await page.waitForFunction(() => MundoVivo.getState().threads.length > 0); await page.evaluate(() => MundoVivo.lastJob());
+  ok(JSON.stringify(await S()) === snap, 'estado idêntico depois de importar');
+  await page.reload();
+  ok(JSON.stringify(await S()) === snap, 'estado idêntico depois de recarregar');
+  const bad = nodePath.join(TMP, 'fio-sem-titulo.json'); fs.writeFileSync(bad, JSON.stringify({ factions: [], threads: [{ type: 'pista' }] }));
+  await page.setInputFiles('#fileImport', bad);
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('recusada'));
+  ok((await page.textContent('#toast')).includes('fio solto sem título'), 'backup com fio sem título recusado');
+
+  console.log('13. Celular');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('#tabs [data-tab=threads]');
+  ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'sem rolagem horizontal');
+  await page.screenshot({ path: nodePath.join(TMP, 'fios-celular.png') });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.selectOption('#threadFilterStatus', '');
+  await page.screenshot({ path: nodePath.join(TMP, 'fios-pc.png') });
+
+  ok(errors.length === 0, 'nenhum erro de JavaScript ' + errors.join(' | '));
+  console.log('\nCapturas e resumo em ' + TMP);
+  console.log(`${pass} ok, ${fail} falhas`);
+  await browser.close();
+  process.exit(fail ? 1 : 0);
+})();
