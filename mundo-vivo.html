@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Mundo Vivo — Simulador de Facções</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel2: #1f232c;
+    --line: #2c313c;
+    --text: #e7e9ee;
+    --muted: #9aa3b2;
+    --accent: #d9ad52;
+    --danger: #e06363;
+    --ok: #5fbf77;
+    --info: #6aa5e8;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+    min-height: 100vh;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 12px;
+    min-height: 38px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  button:hover:not(:disabled) { border-color: #4a5160; background: #262b35; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #1b1408; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #e8bd62; }
+  button.danger { color: var(--danger); }
+  button.small { min-height: 30px; padding: 4px 9px; font-size: 13px; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%;
+    background: #12151b;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(15,17,21,.95);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 16px;
+  }
+  .top-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto; }
+  .brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+  .brand h1 { font-size: 20px; margin: 0; letter-spacing: .5px; }
+  .brand h1 span { color: var(--accent); }
+  .week-pill { background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .week-pill b { color: var(--text); }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toolbar-secondary { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 8px auto 0; }
+
+  .tabs { display: none; max-width: 1400px; margin: 8px auto 0; gap: 6px; }
+  .tabs button { flex: 1; }
+  .tabs button.on { border-color: var(--accent); color: var(--accent); }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  section.col > h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+  .factions { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--c, #888);
+    border-radius: var(--radius);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .card.done { border-color: var(--accent); border-left-color: var(--c); box-shadow: 0 0 0 1px var(--accent), 0 0 22px rgba(217,173,82,.25); }
+  .card.closed, .card.paused { opacity: .6; }
+  .card-head { display: flex; align-items: center; gap: 8px; }
+  .card-head h3 { margin: 0; font-size: 17px; flex: 1; word-break: break-word; }
+  .badge { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .badge.gold { color: var(--accent); border-color: var(--accent); }
+  .card-body { display: flex; gap: 12px; align-items: center; }
+  .clock { position: relative; width: 92px; height: 92px; flex: 0 0 92px; }
+  .clock svg { width: 100%; height: 100%; display: block; }
+  .clock-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; pointer-events: none; text-shadow: 0 0 4px #000, 0 0 2px #000; }
+  .info { flex: 1; min-width: 0; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+  .info p { margin: 2px 0 6px; word-break: break-word; }
+  .str { font-size: 13px; color: var(--muted); }
+  .pips { letter-spacing: 2px; color: var(--c); }
+  .done-banner { background: rgba(217,173,82,.12); border: 1px dashed var(--accent); border-radius: 8px; padding: 10px; }
+  .done-banner strong { color: var(--accent); display: block; margin-bottom: 6px; }
+  .done-banner .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  details { font-size: 14px; }
+  details summary { cursor: pointer; color: var(--muted); }
+  details p { margin: 6px 0; white-space: pre-wrap; }
+  details ul { margin: 4px 0; padding-left: 18px; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .actions button { white-space: nowrap; }
+  .actions .grow { flex: 1; }
+  .empty { color: var(--muted); background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); padding: 20px; text-align: center; }
+
+  .week { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+  .week-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--panel2); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .week-head h3 { margin: 0; font-size: 16px; flex: 1; }
+  .week-head .date { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 6px; }
+  .week.pending .week-head { background: #1c2230; }
+  .entry { padding: 10px 12px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 6px 1fr; gap: 10px; }
+  .entry:last-of-type { border-bottom: 0; }
+  .entry .bar { background: var(--c, #666); border-radius: 3px; }
+  .entry-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14px; }
+  .entry-top .fname { font-weight: 600; }
+  .entry-top .meta { color: var(--muted); font-size: 13px; }
+  .res { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; padding: 2px 7px; border-radius: 999px; font-weight: 600; }
+  .r-reves { background: rgba(224,99,99,.16); color: #f08a8a; }
+  .r-nada { background: rgba(154,163,178,.16); color: #c3c9d4; }
+  .r-avanca1 { background: rgba(95,191,119,.16); color: #7fd897; }
+  .r-avanca2 { background: rgba(95,191,119,.28); color: #a6f0b9; }
+  .r-manual { background: rgba(106,165,232,.18); color: #9cc6f5; }
+  .r-conclusao { background: rgba(217,173,82,.22); color: var(--accent); }
+  .r-decisao { background: rgba(176,130,230,.18); color: #cfadf5; }
+  .entry-text { margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+  .entry-edit { margin-left: auto; }
+  .edit-box { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .edit-box .row { display: flex; gap: 6px; }
+  .week-note { padding: 10px 12px; border-top: 1px solid var(--line); }
+  .week-note textarea { min-height: 44px; font-size: 14px; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 50; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; width: 100%; max-width: 620px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
+  .modal h2 { margin: 0; padding: 14px 16px; font-size: 18px; border-bottom: 1px solid var(--line); }
+  .modal form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .modal-body { padding: 14px 16px; overflow-y: auto; display: grid; gap: 12px; }
+  .modal-foot { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .field { display: grid; gap: 4px; }
+  .field > span { font-size: 13px; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .hint { font-size: 12px; color: var(--muted); margin: 0; }
+  .check { display: flex; align-items: center; gap: 8px; }
+  input[type=color] { width: 100%; height: 40px; padding: 2px; background: #12151b; border: 1px solid var(--line); border-radius: 8px; }
+  .seg-choice { display: flex; gap: 6px; }
+  .seg-choice label { flex: 1; }
+  .seg-choice input { display: none; }
+  .seg-choice span { display: block; text-align: center; padding: 8px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+  .seg-choice input:checked + span { border-color: var(--accent); color: var(--accent); background: rgba(217,173,82,.1); }
+
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #262b35; border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; z-index: 60; box-shadow: 0 6px 24px rgba(0,0,0,.5); max-width: calc(100vw - 24px); }
+  .hidden { display: none !important; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; padding: 12px; }
+    .tabs { display: flex; }
+    main.tab-factions #colChron { display: none; }
+    main.tab-chron #colFactions { display: none; }
+  }
+  @media (max-width: 520px) {
+    .brand h1 { font-size: 18px; }
+    .toolbar { width: 100%; }
+    .toolbar button { flex: 1; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .factions { grid-template-columns: 1fr; }
+    .clock { width: 80px; height: 80px; flex-basis: 80px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <div class="brand">
+      <h1>Mundo <span>Vivo</span></h1>
+      <span class="week-pill">Semana <b id="weekNum">0</b></span>
+    </div>
+    <div class="toolbar">
+      <button class="primary" id="btnPass" title="Rola 1d6 + força para cada facção ativa">🎲 Passar uma semana</button>
+      <button id="btnUndo" title="Desfaz a última semana rolada">↶ Desfazer semana</button>
+    </div>
+  </div>
+  <div class="toolbar-secondary">
+    <button class="small" id="btnNew">＋ Nova facção</button>
+    <button class="small" id="btnExample">Carregar exemplo</button>
+    <button class="small" id="btnExport">Exportar JSON</button>
+    <button class="small" id="btnImport">Importar JSON</button>
+    <button class="small danger" id="btnReset">Novo mundo</button>
+    <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="factions" class="on">Facções</button>
+    <button data-tab="chron">Crônica</button>
+  </nav>
+</header>
+
+<main id="main" class="tab-factions">
+  <section class="col" id="colFactions">
+    <h2><span>Facções</span><span id="factionCount" class="badge"></span></h2>
+    <div id="factionList" class="factions"></div>
+  </section>
+  <section class="col" id="colChron">
+    <h2><span>Crônica</span></h2>
+    <div id="chronicle"></div>
+  </section>
+</main>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===================== CONSTANTES ===================== */
+  var STORAGE_KEY = 'mundoVivo.v1';
+  var CLOCK_SIZES = [4, 6, 8];
+
+  var GENERIC = {
+    avanco: [
+      '{faccao} dá um passo firme rumo ao seu objetivo: {objetivo}.',
+      'Os planos de {faccao} avançam longe dos olhos curiosos.',
+      '{faccao} conquista novos aliados e recursos.',
+      'Uma oportunidade surge e {faccao} não a desperdiça.'
+    ],
+    empate: [
+      '{faccao} mantém suas posições; nada de notável acontece.',
+      'Uma semana de espera e cautela para {faccao}.',
+      '{faccao} reorganiza suas forças, sem ganhos nem perdas.'
+    ],
+    reves: [
+      '{faccao} sofre um revés inesperado.',
+      'Um plano de {faccao} é descoberto e frustrado.',
+      'Disputas internas enfraquecem {faccao}.'
+    ]
+  };
+
+  var RESULTS = {
+    reves:   { label: 'Revés',     delta: -1 },
+    nada:    { label: 'Nada muda', delta: 0 },
+    avanca1: { label: 'Avança 1',  delta: 1 },
+    avanca2: { label: 'Avança 2',  delta: 2 }
+  };
+  var TYPE_LABELS = { manual: 'Interferência', conclusao: 'Objetivo concluído', decisao: 'Decisão do mestre' };
+
+  /* ===================== UTILITÁRIOS ===================== */
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function d6() {
+    if (window.crypto && window.crypto.getRandomValues) {
+      var a = new Uint32Array(1); window.crypto.getRandomValues(a); return (a[0] % 6) + 1;
+    }
+    return Math.floor(Math.random() * 6) + 1;
+  }
+  function pickIndex(n) { return Math.floor(Math.random() * n); }
+  function fmtDate(iso) {
+    if (!iso) return '';
+    try { return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }); }
+    catch (e) { return ''; }
+  }
+  function linesToList(txt) {
+    return String(txt || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  /* ===================== REGRAS ===================== */
+  function classify(total) {
+    if (total <= 5) return 'reves';
+    if (total <= 7) return 'nada';
+    if (total <= 10) return 'avanca1';
+    return 'avanca2';
+  }
+  function phraseKey(res) { return res === 'reves' ? 'reves' : (res === 'nada' ? 'empate' : 'avanco'); }
+  function fillPhrase(text, f) {
+    return String(text).replace(/\{faccao\}/gi, f.name).replace(/\{objetivo\}/gi, f.objective || 'seu objetivo');
+  }
+  function pickPhrase(f, res) {
+    var key = phraseKey(res);
+    var own = (f.phrases && f.phrases[key]) ? f.phrases[key].filter(Boolean) : [];
+    var list = own.length ? own : GENERIC[key];
+    var txt = fillPhrase(list[pickIndex(list.length)], f);
+    if (res === 'avanca2') txt = 'Grande avanço! ' + txt;
+    return txt;
+  }
+
+  /* ===================== ESTADO ===================== */
+  function emptyState() { return { version: 1, week: 0, factions: [], chronicle: [], undo: null }; }
+
+  function normalizeFaction(f) {
+    if (!f || typeof f !== 'object') throw new Error('Facção inválida.');
+    var name = String(f.name || '').trim();
+    if (!name) throw new Error('Há uma facção sem nome.');
+    var size = CLOCK_SIZES.indexOf(Number(f.clockSize)) >= 0 ? Number(f.clockSize) : 6;
+    var ph = f.phrases || {};
+    function arr(a) { return Array.isArray(a) ? a.map(String).map(function (s) { return s.trim(); }).filter(Boolean) : []; }
+    var status = ['ativa', 'pausada', 'encerrada'].indexOf(f.status) >= 0 ? f.status : 'ativa';
+    var progress = clamp(Math.round(Number(f.progress) || 0), 0, size);
+    return {
+      id: String(f.id || uid()),
+      name: name,
+      color: /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '#8a8f99',
+      description: String(f.description || ''),
+      objective: String(f.objective || ''),
+      strength: clamp(Math.round(Number(f.strength) || 1), 1, 5),
+      clockSize: size,
+      progress: progress,
+      status: status,
+      pendingCompletion: !!f.pendingCompletion && progress >= size,
+      completed: Array.isArray(f.completed) ? f.completed.filter(function (c) { return c && c.objective != null; })
+        .map(function (c) { return { objective: String(c.objective), week: Number(c.week) || 0 }; }) : [],
+      phrases: { avanco: arr(ph.avanco), empate: arr(ph.empate), reves: arr(ph.reves) }
+    };
+  }
+
+  function normalizeState(s) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('O arquivo não contém um mundo válido.');
+    if (!Array.isArray(s.factions)) throw new Error('O arquivo não tem a lista "factions".');
+    var out = emptyState();
+    out.week = Math.max(0, Math.round(Number(s.week) || 0));
+    out.factions = s.factions.map(normalizeFaction);
+    var ids = {};
+    out.factions.forEach(function (f) { if (ids[f.id]) f.id = uid(); ids[f.id] = true; });
+    out.chronicle = Array.isArray(s.chronicle) ? s.chronicle.filter(function (w) { return w && typeof w === 'object'; }).map(function (w) {
+      return {
+        week: Math.max(0, Math.round(Number(w.week) || 0)),
+        date: w.date ? String(w.date) : null,
+        rolled: !!w.rolled,
+        note: String(w.note || ''),
+        entries: Array.isArray(w.entries) ? w.entries.filter(function (e) { return e && typeof e === 'object'; }).map(function (e) {
+          return {
+            id: String(e.id || uid()),
+            type: String(e.type || 'roll'),
+            factionId: String(e.factionId || ''),
+            name: String(e.name || '?'),
+            color: /^#[0-9a-f]{6}$/i.test(e.color || '') ? e.color : '#8a8f99',
+            roll: e.roll == null ? null : Number(e.roll),
+            bonus: e.bonus == null ? null : Number(e.bonus),
+            total: e.total == null ? null : Number(e.total),
+            result: e.result ? String(e.result) : null,
+            delta: Number(e.delta) || 0,
+            before: e.before == null ? null : Number(e.before),
+            after: e.after == null ? null : Number(e.after),
+            size: e.size == null ? null : Number(e.size),
+            text: String(e.text || '')
+          };
+        }) : []
+      };
+    }) : [];
+    out.undo = null; // o desfazer da última semana é mantido se vier no arquivo
+    if (s.undo && typeof s.undo === 'object' && typeof s.undo.snapshot === 'string') out.undo = { snapshot: s.undo.snapshot, week: Number(s.undo.week) || 0 };
+    return out;
+  }
+
+  var state = load();
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return normalizeState(JSON.parse(raw));
+    } catch (e) { console.warn('Falha ao carregar o mundo salvo:', e); }
+    return emptyState();
+  }
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch (e) { toast('Não foi possível salvar no navegador (localStorage indisponível).'); }
+  }
+  function commit() { save(); render(); }
+
+  function findFaction(id) { for (var i = 0; i < state.factions.length; i++) if (state.factions[i].id === id) return state.factions[i]; return null; }
+  function getWeek(n, create) {
+    for (var i = 0; i < state.chronicle.length; i++) if (state.chronicle[i].week === n) return state.chronicle[i];
+    if (!create) return null;
+    var w = { week: n, date: null, rolled: false, note: '', entries: [] };
+    state.chronicle.push(w);
+    state.chronicle.sort(function (a, b) { return a.week - b.week; });
+    return w;
+  }
+  function baseEntry(f, type) {
+    return { id: uid(), type: type, factionId: f.id, name: f.name, color: f.color, roll: null, bonus: null, total: null, result: null, delta: 0, before: null, after: null, size: f.clockSize, text: '' };
+  }
+  // Interferências e decisões entram na semana em andamento (a próxima a ser rolada).
+  function logPending(entry) { getWeek(state.week + 1, true).entries.push(entry); }
+
+  function markCompletion(f, weekNum, bucket) {
+    f.pendingCompletion = true;
+    f.completed.push({ objective: f.objective, week: weekNum });
+    var e = baseEntry(f, 'conclusao');
+    e.text = f.name + ' concluiu seu objetivo: ' + (f.objective || '(sem objetivo definido)') + '.';
+    bucket.entries.push(e);
+  }
+
+  /* ===================== PASSAR SEMANA ===================== */
+  function eligibleFactions() {
+    return state.factions.filter(function (f) { return f.status === 'ativa' && !f.pendingCompletion; });
+  }
+
+  function passWeek(rng) {
+    rng = rng || d6;
+    var eligible = eligibleFactions();
+    if (!eligible.length) return null;
+
+    var snapshot = JSON.stringify({ week: state.week, factions: state.factions, chronicle: state.chronicle });
+    state.week += 1;
+    var bucket = getWeek(state.week, true);
+    bucket.rolled = true;
+    bucket.date = new Date().toISOString();
+
+    eligible.forEach(function (f) {
+      var roll = rng();
+      var total = roll + f.strength;
+      var res = classify(total);
+      var before = f.progress;
+      f.progress = clamp(before + RESULTS[res].delta, 0, f.clockSize);
+      var e = baseEntry(f, 'roll');
+      e.roll = roll; e.bonus = f.strength; e.total = total; e.result = res;
+      e.delta = f.progress - before; e.before = before; e.after = f.progress;
+      e.text = pickPhrase(f, res);
+      bucket.entries.push(e);
+      if (f.progress >= f.clockSize) markCompletion(f, state.week, bucket);
+    });
+
+    state.undo = { snapshot: snapshot, week: state.week };
+    return bucket;
+  }
+
+  function undoWeek() {
+    if (!state.undo) return false;
+    var snap = JSON.parse(state.undo.snapshot);
+    state.week = snap.week;
+    state.factions = snap.factions;
+    state.chronicle = snap.chronicle;
+    state.undo = null;
+    return true;
+  }
+
+  function hasChangesAfterUndoPoint() {
+    if (!state.undo) return false;
+    var next = getWeek(state.week + 1, false);
+    return !!(next && next.entries.length);
+  }
+
+  /* ===================== INTERFERÊNCIA ===================== */
+  function adjust(f, amount, reason) {
+    var before = f.progress;
+    f.progress = clamp(before + amount, 0, f.clockSize);
+    var delta = f.progress - before;
+    var e = baseEntry(f, 'manual');
+    e.delta = delta; e.before = before; e.after = f.progress;
+    var sign = delta > 0 ? '+' + delta : String(delta);
+    e.text = 'Interferência dos jogadores (' + sign + ' segmento' + (Math.abs(delta) === 1 ? '' : 's') + ')' +
+      (reason ? ': ' + reason : '.') + (delta !== amount ? ' [limitado pelo relógio]' : '');
+    logPending(e);
+
+    if (f.pendingCompletion && f.progress < f.clockSize) {
+      // os jogadores desfizeram a conclusão
+      f.pendingCompletion = false;
+      var last = f.completed[f.completed.length - 1];
+      if (last && last.objective === f.objective) f.completed.pop();
+    } else if (!f.pendingCompletion && f.progress >= f.clockSize && f.status !== 'encerrada') {
+      markCompletion(f, state.week + 1, getWeek(state.week + 1, true));
+    }
+    return delta;
+  }
+
+  /* ===================== EXEMPLO ===================== */
+  function exampleState() {
+    var s = emptyState();
+    s.factions = [
+      {
+        name: 'Alto Comando Noxiano', color: '#b3262e', strength: 4, clockSize: 8, progress: 2,
+        description: 'As legiões de Noxus, sob as ordens do Trifárix, expandem o império pela força. Em Noxus, qualquer um pode subir — desde que seja forte.',
+        objective: 'Conquistar as fortalezas da fronteira demaciana',
+        phrases: {
+          avanco: ['Legiões noxianas tomam uma torre de vigia na fronteira.', 'Um general noxiano recebe reforços e marcha mais adiante.', 'Desertores demacianos entregam a Noxus mapas das defesas.'],
+          empate: ['As legiões acampam e reforçam suas linhas de suprimento.', 'Escaramuças sem vencedor sob a chuva da fronteira.', 'O Trifárix debate a próxima ofensiva; as tropas aguardam.'],
+          reves: ['Uma patrulha demaciana embosca uma coluna de suprimentos noxiana.', 'A pedra-dos-magos demaciana anula a feitiçaria das legiões.', 'Rivalidades entre generais atrasam o avanço.']
+        }
+      },
+      {
+        name: 'A Rosa Negra', color: '#7a45b8', strength: 3, clockSize: 6, progress: 1,
+        description: 'Sociedade secreta de magos aristocratas que manipula Noxus nas sombras há séculos.',
+        objective: 'Infiltrar seus agentes no coração do Trifárix',
+        phrases: {
+          avanco: ['Um conselheiro do Trifárix passa a usar uma rosa negra na lapela.', 'Um rival da Rosa desaparece sem deixar rastros.', 'Segredos antigos são recuperados nas catacumbas sob a Cidade Imortal.'],
+          empate: ['Bailes e sussurros: a Rosa observa e espera.', 'Cartas cifradas circulam, mas ninguém age ainda.', 'A Rosa testa a lealdade de um novo aliado.'],
+          reves: ['Um agente da Rosa é desmascarado e executado em praça pública.', 'Um ritual proibido sai do controle.', 'A Rosa perde um aliado influente no alto comando.']
+        }
+      },
+      {
+        name: 'Caçadores de Magos', color: '#3a7bd5', strength: 3, clockSize: 6, progress: 0,
+        description: 'Ordem demaciana que caça e aprisiona magos em nome da segurança do reino.',
+        objective: 'Capturar o círculo de magos foragidos escondido nas florestas',
+        phrases: {
+          avanco: ['Uma família que abrigava um mago é denunciada aos Caçadores.', 'Grilhões de pedra-dos-magos fecham-se sobre mais um fugitivo.', 'Os Caçadores encontram um esconderijo abandonado e seguem a trilha.'],
+          empate: ['Interrogatórios longos terminam sem nenhuma confissão útil.', 'Os Caçadores patrulham vilas que permanecem em silêncio.', 'A busca esfria por alguns dias.'],
+          reves: ['Magos foragidos libertam prisioneiros de um comboio.', 'Um nobre poderoso exige que os Caçadores recuem.', 'Uma rede secreta de abrigos despista os perseguidores.']
+        }
+      },
+      {
+        name: 'Barões Químicos de Zaun', color: '#3fae5a', strength: 2, clockSize: 4, progress: 1,
+        description: 'Chefes do submundo de Zaun que enriquecem com químicos, contrabando e favores sujos.',
+        objective: 'Dominar as rotas de contrabando entre Zaun e Piltover',
+        phrases: {
+          avanco: ['Um carregamento de químicos atravessa os elevadores sem inspeção.', 'Uma gangue rival é absorvida após uma noite de violência.', 'Um oficial de Piltover aceita o suborno de um barão.'],
+          empate: ['Os barões disputam território entre si; as rotas seguem iguais.', 'A névoa química encobre negócios que não chegam a lugar algum.', 'Os Executores aumentam a vigilância e os barões esperam.'],
+          reves: ['Executores de Piltover invadem um laboratório clandestino.', 'Uma explosão química destrói um depósito dos barões.', 'Um informante entrega uma rota inteira às autoridades.']
+        }
+      }
+    ].map(normalizeFaction);
+    return s;
+  }
+
+  /* ===================== RENDERIZAÇÃO ===================== */
+  var $ = function (id) { return document.getElementById(id); };
+  var editingEntry = null; // id da entrada em edição
+
+  function clockSVG(size, progress, color) {
+    var cx = 50, cy = 50, r = 44, parts = [];
+    for (var i = 0; i < size; i++) {
+      var a0 = (i / size) * Math.PI * 2 - Math.PI / 2;
+      var a1 = ((i + 1) / size) * Math.PI * 2 - Math.PI / 2;
+      var x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
+      var x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+      var d = 'M' + cx + ' ' + cy + ' L' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ' A' + r + ' ' + r + ' 0 0 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' Z';
+      parts.push('<path d="' + d + '" fill="' + (i < progress ? color : '#252a33') + '" stroke="#0f1115" stroke-width="2.5"/>');
+    }
+    return '<svg viewBox="0 0 100 100" role="img" aria-label="Relógio ' + progress + ' de ' + size + '">' +
+      '<circle cx="50" cy="50" r="47" fill="none" stroke="#3a404d" stroke-width="1.5"/>' + parts.join('') + '</svg>';
+  }
+
+  function factionCard(f) {
+    var cls = ['card'];
+    if (f.pendingCompletion) cls.push('done');
+    if (f.status === 'encerrada') cls.push('closed');
+    if (f.status === 'pausada') cls.push('paused');
+    var badge = f.pendingCompletion ? '<span class="badge gold">★ Concluído</span>'
+      : f.status === 'encerrada' ? '<span class="badge">Encerrada</span>'
+      : f.status === 'pausada' ? '<span class="badge">Pausada</span>' : '';
+    var pips = '●●●●●'.slice(0, f.strength) + '<span style="color:#3a404d">' + '●●●●●'.slice(f.strength) + '</span>';
+    var banner = '';
+    if (f.pendingCompletion) {
+      banner = '<div class="done-banner"><strong>★ Objetivo concluído!</strong>' +
+        '<p class="hint" style="margin-bottom:8px">A facção não rola até você decidir o próximo passo.</p>' +
+        '<div class="row"><button class="small primary" data-act="newgoal" data-id="' + f.id + '">Novo objetivo</button>' +
+        '<button class="small danger" data-act="close" data-id="' + f.id + '">Encerrar facção</button></div></div>';
+    }
+    var hist = f.completed.length ? '<div class="label" style="margin-top:6px">Objetivos concluídos</div><ul>' +
+      f.completed.map(function (c) { return '<li>' + esc(c.objective) + ' <span class="hint">(semana ' + c.week + ')</span></li>'; }).join('') + '</ul>' : '';
+    var desc = f.description ? '<p>' + esc(f.description) + '</p>' : '<p class="hint">Sem descrição.</p>';
+    var closedBtns = f.status === 'encerrada'
+      ? '<button class="small grow" data-act="reopen" data-id="' + f.id + '">Reativar</button>'
+      : '<button class="small grow" data-act="minus" data-id="' + f.id + '" title="Remover segmentos">− Segmento</button>' +
+        '<button class="small grow" data-act="plus" data-id="' + f.id + '" title="Adicionar segmentos">＋ Segmento</button>';
+
+    return '<article class="' + cls.join(' ') + '" style="--c:' + esc(f.color) + '" data-faction="' + f.id + '">' +
+      '<div class="card-head"><h3>' + esc(f.name) + '</h3>' + badge + '</div>' +
+      '<div class="card-body"><div class="clock">' + clockSVG(f.clockSize, f.progress, f.color) +
+        '<div class="clock-num">' + f.progress + '/' + f.clockSize + '</div></div>' +
+        '<div class="info"><div class="label">Objetivo</div><p>' + (f.objective ? esc(f.objective) : '<span class="hint">Sem objetivo</span>') + '</p>' +
+        '<div class="str">Força <span class="pips">' + pips + '</span> (' + f.strength + ')</div></div></div>' +
+      banner +
+      '<details><summary>Descrição e histórico</summary>' + desc + hist + '</details>' +
+      '<div class="actions">' + closedBtns +
+        '<button class="small" data-act="edit" data-id="' + f.id + '">Editar</button>' +
+        '<button class="small danger" data-act="delete" data-id="' + f.id + '" aria-label="Excluir">Excluir</button></div>' +
+      '</article>';
+  }
+
+  function renderFactions() {
+    var order = { ativa: 0, pausada: 1, encerrada: 2 };
+    var list = state.factions.slice().sort(function (a, b) {
+      return (b.pendingCompletion - a.pendingCompletion) || (order[a.status] - order[b.status]);
+    });
+    $('factionList').innerHTML = list.length ? list.map(factionCard).join('') :
+      '<div class="empty">Nenhuma facção ainda.<br><br><button class="primary" data-act="new">＋ Criar facção</button> <button data-act="example">Carregar exemplo</button></div>';
+    var active = state.factions.filter(function (f) { return f.status === 'ativa'; }).length;
+    $('factionCount').textContent = active + ' ativa' + (active === 1 ? '' : 's') + ' / ' + state.factions.length;
+  }
+
+  function entryHTML(e) {
+    var tag, tagCls;
+    if (e.type === 'roll') { tag = (RESULTS[e.result] || {}).label || e.result; tagCls = 'r-' + e.result; }
+    else { tag = TYPE_LABELS[e.type] || e.type; tagCls = 'r-' + e.type; }
+    var meta = [];
+    if (e.type === 'roll') meta.push('🎲 ' + e.roll + ' + ' + e.bonus + ' = <b>' + e.total + '</b>');
+    if (e.before != null && e.after != null) meta.push(e.before + ' → ' + e.after + (e.size ? '/' + e.size : ''));
+    var body;
+    if (editingEntry === e.id) {
+      body = '<div class="edit-box"><textarea data-edit-text="' + e.id + '" rows="3">' + esc(e.text) + '</textarea>' +
+        '<div class="row"><button class="small primary" data-act="saveentry" data-id="' + e.id + '">Salvar</button>' +
+        '<button class="small" data-act="canceledit">Cancelar</button></div></div>';
+    } else {
+      body = '<div class="entry-text">' + esc(e.text) + '</div>';
+    }
+    return '<div class="entry" style="--c:' + esc(e.color) + '"><div class="bar"></div><div>' +
+      '<div class="entry-top"><span class="fname">' + esc(e.name) + '</span><span class="res ' + esc(tagCls) + '">' + esc(tag) + '</span>' +
+      '<span class="meta">' + meta.join(' · ') + '</span>' +
+      (editingEntry === e.id ? '' : '<button class="small entry-edit" data-act="editentry" data-id="' + e.id + '" aria-label="Editar texto">✎</button>') +
+      '</div>' + body + '</div></div>';
+  }
+
+  function renderChronicle() {
+    var weeks = state.chronicle.filter(function (w) { return w.entries.length || w.note; }).slice().sort(function (a, b) { return b.week - a.week; });
+    if (!weeks.length) {
+      $('chronicle').innerHTML = '<div class="empty">A crônica está vazia. Passe uma semana para o mundo começar a se mover.</div>';
+      return;
+    }
+    $('chronicle').innerHTML = weeks.map(function (w) {
+      var pending = !w.rolled;
+      var title = 'Semana ' + w.week + (pending ? ' <span class="date">(em andamento)</span>' : (w.date ? ' <span class="date">' + fmtDate(w.date) + '</span>' : ''));
+      return '<article class="week' + (pending ? ' pending' : '') + '" data-week="' + w.week + '">' +
+        '<div class="week-head"><h3>' + title + '</h3>' +
+        '<button class="small" data-act="copyweek" data-week="' + w.week + '">Copiar resumo</button></div>' +
+        w.entries.map(entryHTML).join('') +
+        '<div class="week-note"><textarea placeholder="Notas do mestre sobre esta semana…" data-note="' + w.week + '">' + esc(w.note) + '</textarea></div>' +
+        '</article>';
+    }).join('');
+  }
+
+  function renderHeader() {
+    $('weekNum').textContent = state.week;
+    $('btnUndo').disabled = !state.undo;
+    $('btnPass').disabled = !eligibleFactions().length;
+    $('btnPass').title = eligibleFactions().length ? 'Rola 1d6 + força para cada facção ativa' : 'Nenhuma facção ativa pode rolar agora';
+  }
+
+  function render() { renderHeader(); renderFactions(); renderChronicle(); }
+
+  /* ===================== RESUMO / CÓPIA ===================== */
+  function weekSummary(n) {
+    var w = getWeek(n, false);
+    if (!w) return '';
+    var lines = ['Mundo Vivo — Semana ' + w.week + (w.rolled ? (w.date ? ' (' + fmtDate(w.date) + ')' : '') : ' (em andamento)'), ''];
+    w.entries.forEach(function (e) {
+      var head;
+      if (e.type === 'roll') {
+        head = '• ' + e.name + ' — ' + RESULTS[e.result].label + ' (1d6 ' + e.roll + ' + ' + e.bonus + ' = ' + e.total + '; relógio ' + e.before + '→' + e.after + '/' + e.size + ')';
+      } else {
+        head = '• ' + e.name + ' — ' + (TYPE_LABELS[e.type] || e.type) + (e.before != null ? ' (relógio ' + e.before + '→' + e.after + '/' + e.size + ')' : '');
+      }
+      lines.push(head);
+      if (e.text) lines.push('  ' + e.text);
+    });
+    if (w.note) { lines.push(''); lines.push('Notas: ' + w.note); }
+    return lines.join('\n');
+  }
+
+  function copyText(text) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) toast('Resumo copiado!');
+      else openModal('Copiar resumo', '<textarea rows="12" style="width:100%">' + esc(text) + '</textarea><p class="hint">Selecione e copie manualmente.</p>', null, 'Fechar');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('Resumo copiado!'); }, fallback);
+    } else fallback();
+  }
+
+  /* ===================== MODAIS ===================== */
+  function closeModal() { $('modalRoot').innerHTML = ''; }
+  function openModal(title, bodyHTML, onSubmit, submitLabel) {
+    $('modalRoot').innerHTML =
+      '<div class="overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+      '<h2>' + esc(title) + '</h2><form novalidate><div class="modal-body">' + bodyHTML + '</div>' +
+      '<div class="modal-foot">' + (onSubmit ? '<button type="button" data-close>Cancelar</button>' : '') +
+      '<button type="submit" class="primary">' + esc(submitLabel || 'Salvar') + '</button></div></form></div></div>';
+    var root = $('modalRoot');
+    var form = root.querySelector('form');
+    root.querySelector('.overlay').addEventListener('mousedown', function (ev) { if (ev.target === ev.currentTarget) closeModal(); });
+    var c = root.querySelector('[data-close]'); if (c) c.addEventListener('click', closeModal);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!onSubmit) { closeModal(); return; }
+      var err = onSubmit(form);
+      if (err) { toast(err); return; }
+      closeModal();
+    });
+    var first = form.querySelector('input[type=text], textarea, input[type=number]');
+    if (first) setTimeout(function () { first.focus(); }, 30);
+    return form;
+  }
+
+  function segChoice(name, value) {
+    return '<div class="seg-choice">' + CLOCK_SIZES.map(function (n) {
+      return '<label><input type="radio" name="' + name + '" value="' + n + '"' + (n === value ? ' checked' : '') + '><span>' + n + ' segmentos</span></label>';
+    }).join('') + '</div>';
+  }
+
+  function factionForm(f) {
+    var isNew = !f;
+    f = f || { name: '', color: '#d9ad52', description: '', objective: '', strength: 3, clockSize: 6, progress: 0, status: 'ativa', phrases: { avanco: [], empate: [], reves: [] } };
+    var body =
+      '<div class="grid2"><label class="field"><span>Nome *</span><input type="text" name="name" maxlength="80" value="' + esc(f.name) + '" required></label>' +
+      '<label class="field"><span>Cor</span><input type="color" name="color" value="' + esc(f.color) + '"></label></div>' +
+      '<label class="field"><span>Objetivo</span><input type="text" name="objective" maxlength="200" value="' + esc(f.objective) + '"></label>' +
+      '<label class="field"><span>Descrição</span><textarea name="description" rows="3">' + esc(f.description) + '</textarea></label>' +
+      '<div class="grid2"><label class="field"><span>Força (1 a 5)</span><select name="strength">' +
+        [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '"' + (n === f.strength ? ' selected' : '') + '>' + n + '</option>'; }).join('') +
+      '</select></label>' +
+      '<label class="field"><span>Segmentos preenchidos</span><input type="number" name="progress" min="0" max="8" value="' + f.progress + '"></label></div>' +
+      '<div class="field"><span style="font-size:13px;color:var(--muted)">Relógio de progresso</span>' + segChoice('clockSize', f.clockSize) + '</div>' +
+      '<label class="field"><span>Situação</span><select name="status">' +
+        [['ativa', 'Ativa (rola toda semana)'], ['pausada', 'Pausada (não rola)'], ['encerrada', 'Encerrada']].map(function (o) {
+          return '<option value="' + o[0] + '"' + (o[0] === f.status ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+      '</select></label>' +
+      '<p class="hint">Frases: uma por linha. Use {faccao} e {objetivo} como marcadores. Campos vazios usam frases genéricas.</p>' +
+      '<label class="field"><span>Frases de avanço</span><textarea name="ph_avanco" rows="3">' + esc(f.phrases.avanco.join('\n')) + '</textarea></label>' +
+      '<label class="field"><span>Frases de empate (nada muda)</span><textarea name="ph_empate" rows="3">' + esc(f.phrases.empate.join('\n')) + '</textarea></label>' +
+      '<label class="field"><span>Frases de revés</span><textarea name="ph_reves" rows="3">' + esc(f.phrases.reves.join('\n')) + '</textarea></label>';
+
+    openModal(isNew ? 'Nova facção' : 'Editar facção', body, function (form) {
+      var fd = new FormData(form);
+      var name = String(fd.get('name') || '').trim();
+      if (!name) return 'Dê um nome à facção.';
+      var size = Number(fd.get('clockSize')) || 6;
+      var data = {
+        name: name,
+        color: String(fd.get('color')),
+        objective: String(fd.get('objective') || '').trim(),
+        description: String(fd.get('description') || '').trim(),
+        strength: Number(fd.get('strength')),
+        clockSize: size,
+        progress: clamp(Math.round(Number(fd.get('progress')) || 0), 0, size),
+        status: String(fd.get('status')),
+        phrases: { avanco: linesToList(fd.get('ph_avanco')), empate: linesToList(fd.get('ph_empate')), reves: linesToList(fd.get('ph_reves')) }
+      };
+      if (isNew) {
+        var nf = normalizeFaction(data);
+        if (nf.progress >= nf.clockSize) nf.progress = nf.clockSize - 1;
+        state.factions.push(nf);
+        toast('Facção criada.');
+      } else {
+        var target = findFaction(f.id);
+        var objectiveChanged = target.objective !== data.objective;
+        Object.keys(data).forEach(function (k) { target[k] = data[k]; });
+        // Trocar o objetivo de uma facção concluída equivale a "novo objetivo": o relógio não fica cheio.
+        if (target.pendingCompletion && objectiveChanged) target.progress = Math.min(target.progress, target.clockSize - 1);
+        if (target.progress < target.clockSize || target.status === 'encerrada') {
+          target.pendingCompletion = false;
+        } else if (!target.pendingCompletion) {
+          markCompletion(target, state.week + 1, getWeek(state.week + 1, true));
+        }
+        toast('Facção atualizada.');
+      }
+      commit();
+    }, isNew ? 'Criar facção' : 'Salvar');
+  }
+
+  function adjustForm(f, dir) {
+    var body =
+      '<p style="margin:0">Relógio atual de <b>' + esc(f.name) + '</b>: ' + f.progress + '/' + f.clockSize + '</p>' +
+      '<label class="field"><span>Quantos segmentos ' + (dir > 0 ? 'adicionar' : 'remover') + '?</span>' +
+      '<input type="number" name="amount" min="1" max="8" value="1"></label>' +
+      '<label class="field"><span>Motivo (vai para a crônica)</span><textarea name="reason" rows="3" placeholder="Ex.: os jogadores sabotaram o depósito de armas."></textarea></label>';
+    openModal(dir > 0 ? 'Adicionar segmentos' : 'Remover segmentos', body, function (form) {
+      var amount = Math.round(Number(form.amount.value));
+      if (!amount || amount < 1) return 'Informe uma quantidade de 1 ou mais.';
+      var reason = form.reason.value.trim();
+      var delta = adjust(f, dir * amount, reason);
+      commit();
+      toast(delta === 0 ? 'O relógio já estava no limite; registrado na crônica.' : 'Relógio ajustado: ' + f.progress + '/' + f.clockSize);
+    }, dir > 0 ? 'Adicionar' : 'Remover');
+  }
+
+  function newGoalForm(f) {
+    var body =
+      '<p style="margin:0">Objetivo concluído: <b>' + esc(f.objective || '(sem objetivo)') + '</b></p>' +
+      '<label class="field"><span>Novo objetivo *</span><input type="text" name="objective" maxlength="200"></label>' +
+      '<div class="field"><span style="font-size:13px;color:var(--muted)">Novo relógio (começa vazio)</span>' + segChoice('clockSize', f.clockSize) + '</div>';
+    openModal('Novo objetivo para ' + f.name, body, function (form) {
+      var obj = form.objective.value.trim();
+      if (!obj) return 'Escreva o novo objetivo.';
+      f.objective = obj;
+      f.clockSize = Number(new FormData(form).get('clockSize')) || f.clockSize;
+      f.progress = 0;
+      f.pendingCompletion = false;
+      var e = baseEntry(f, 'decisao');
+      e.text = f.name + ' assume um novo objetivo: ' + obj + '.';
+      logPending(e);
+      commit();
+      toast('Novo objetivo definido.');
+    }, 'Definir objetivo');
+  }
+
+  /* ===================== IMPORTAR / EXPORTAR ===================== */
+  function exportJSON() {
+    var data = JSON.stringify(state, null, 2);
+    var blob = new Blob([data], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    var d = new Date();
+    a.href = url;
+    a.download = 'mundo-vivo-semana-' + state.week + '-' + d.toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('Arquivo exportado.');
+  }
+
+  function importText(text) {
+    var parsed;
+    try { parsed = JSON.parse(text); } catch (e) { throw new Error('O arquivo não é um JSON válido.'); }
+    return normalizeState(parsed);
+  }
+
+  function handleImportFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var next = importText(String(reader.result));
+        if (state.factions.length && !confirm('Importar substituirá o mundo atual (' + state.factions.length + ' facções, semana ' + state.week + '). Continuar?')) return;
+        state = next;
+        editingEntry = null;
+        commit();
+        toast('Mundo importado: ' + state.factions.length + ' facções, semana ' + state.week + '.');
+      } catch (e) {
+        toast('Importação recusada: ' + e.message);
+      }
+    };
+    reader.onerror = function () { toast('Não foi possível ler o arquivo.'); };
+    reader.readAsText(file);
+  }
+
+  /* ===================== TOAST ===================== */
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3200);
+  }
+
+  /* ===================== EVENTOS ===================== */
+  function setTab(tab) {
+    $('main').className = 'tab-' + tab;
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+  }
+
+  function doPassWeek() {
+    var bucket = passWeek();
+    if (!bucket) { toast('Nenhuma facção ativa pode rolar agora.'); return; }
+    editingEntry = null;
+    commit();
+    var done = bucket.entries.filter(function (e) { return e.type === 'conclusao'; }).length;
+    toast('Semana ' + state.week + ' registrada.' + (done ? ' ★ ' + done + ' objetivo(s) concluído(s)!' : ''));
+  }
+
+  function doUndo() {
+    if (!state.undo) return;
+    var msg = 'Desfazer a semana ' + state.week + '? As rolagens dessa semana serão revertidas.';
+    if (hasChangesAfterUndoPoint()) msg += '\n\nAtenção: interferências e decisões registradas depois dessa semana também serão perdidas.';
+    if (!confirm(msg)) return;
+    undoWeek();
+    editingEntry = null;
+    commit();
+    toast('Semana desfeita. Agora na semana ' + state.week + '.');
+  }
+
+  function loadExample() {
+    if (state.factions.length && !confirm('Carregar o exemplo substituirá o mundo atual. Continuar?')) return;
+    state = exampleState();
+    editingEntry = null;
+    commit();
+    toast('Exemplo de Runeterra carregado.');
+  }
+
+  $('btnPass').addEventListener('click', doPassWeek);
+  $('btnUndo').addEventListener('click', doUndo);
+  $('btnNew').addEventListener('click', function () { factionForm(null); });
+  $('btnExample').addEventListener('click', loadExample);
+  $('btnExport').addEventListener('click', exportJSON);
+  $('btnImport').addEventListener('click', function () { $('fileImport').value = ''; $('fileImport').click(); });
+  $('fileImport').addEventListener('change', function (ev) { handleImportFile(ev.target.files[0]); });
+  $('btnReset').addEventListener('click', function () {
+    if (!confirm('Apagar todas as facções e a crônica e começar um mundo novo? (Exporte antes se quiser guardar.)')) return;
+    state = emptyState(); editingEntry = null; commit(); toast('Mundo novo criado.');
+  });
+  $('tabs').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]');
+    if (!b || b.closest('#modalRoot')) return;
+    var act = b.dataset.act, f = b.dataset.id ? findFaction(b.dataset.id) : null;
+    switch (act) {
+      case 'new': factionForm(null); break;
+      case 'example': loadExample(); break;
+      case 'edit': if (f) factionForm(f); break;
+      case 'delete':
+        if (f && confirm('Excluir a facção "' + f.name + '"? As entradas dela na crônica serão mantidas.')) {
+          state.factions = state.factions.filter(function (x) { return x.id !== f.id; });
+          commit(); toast('Facção excluída.');
+        }
+        break;
+      case 'plus': if (f) adjustForm(f, 1); break;
+      case 'minus': if (f) adjustForm(f, -1); break;
+      case 'newgoal': if (f) newGoalForm(f); break;
+      case 'close':
+        if (f && confirm('Encerrar "' + f.name + '"? Ela deixa de rolar, mas pode ser reativada depois.')) {
+          f.status = 'encerrada'; f.pendingCompletion = false;
+          var e = baseEntry(f, 'decisao'); e.text = f.name + ' encerra sua trajetória após concluir: ' + (f.objective || 'seu objetivo') + '.';
+          logPending(e); commit(); toast('Facção encerrada.');
+        }
+        break;
+      case 'reopen':
+        if (f) {
+          f.status = 'ativa';
+          if (f.progress >= f.clockSize) { f.progress = 0; }
+          var e2 = baseEntry(f, 'decisao'); e2.text = f.name + ' volta à ativa.';
+          logPending(e2); commit(); toast('Facção reativada. Defina um novo objetivo em Editar, se quiser.');
+        }
+        break;
+      case 'copyweek': copyText(weekSummary(Number(b.dataset.week))); break;
+      case 'editentry': editingEntry = b.dataset.id; renderChronicle();
+        var ta = document.querySelector('[data-edit-text="' + b.dataset.id + '"]'); if (ta) ta.focus();
+        break;
+      case 'canceledit': editingEntry = null; renderChronicle(); break;
+      case 'saveentry':
+        var ta2 = document.querySelector('[data-edit-text="' + b.dataset.id + '"]');
+        state.chronicle.forEach(function (w) { w.entries.forEach(function (en) { if (en.id === b.dataset.id && ta2) en.text = ta2.value.trim(); }); });
+        editingEntry = null; commit(); toast('Texto atualizado.');
+        break;
+    }
+  });
+
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.dataset && t.dataset.note != null) {
+      var w = getWeek(Number(t.dataset.note), false);
+      if (w) { w.note = t.value; save(); }
+    }
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && $('modalRoot').innerHTML) closeModal(); });
+
+  render();
+
+  // Interface para testes automatizados (não interfere no uso normal)
+  window.MundoVivo = {
+    classify: classify, passWeek: function (rng) { var b = passWeek(rng); commit(); return b; },
+    undoWeek: function () { var ok = undoWeek(); commit(); return ok; },
+    adjust: function (id, n, r) { var d = adjust(findFaction(id), n, r); commit(); return d; },
+    importText: importText, weekSummary: weekSummary, exampleState: exampleState,
+    getState: function () { return clone(state); },
+    setState: function (s) { state = normalizeState(s); commit(); }
+  };
+})();
+</script>
+</body>
+</html>
