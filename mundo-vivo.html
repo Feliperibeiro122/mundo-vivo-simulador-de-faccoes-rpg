@@ -70,7 +70,31 @@
   .toolbar-secondary { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 8px auto 0; }
 
   .tabs { display: flex; max-width: 1400px; margin: 8px auto 0; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-  #colHooks, #colThreads, #colRumors, #colPanel { display: none; grid-column: 1 / -1; }
+  #colHooks, #colThreads, #colRumors, #colPanel, #colMusic { display: none; grid-column: 1 / -1; }
+  main.tab-music #colMusic { display: block; }
+  main.tab-music #colFactions, main.tab-music #colChron { display: none; }
+  .track { background: #12151b; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
+  .track.fav { border-color: rgba(217,173,82,.6); }
+  .track-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .track-top .tname { font-weight: 600; flex: 1; min-width: 120px; word-break: break-word; }
+  .track a { color: var(--info); font-size: 13px; word-break: break-all; }
+  .star { min-height: 0; padding: 2px 6px; border: 0; background: none; font-size: 18px; line-height: 1; color: #59606d; }
+  .star.on { color: var(--accent); }
+  .tested-yes { color: var(--ok); border-color: #2f6b3e; }
+  .tested-no { color: #f0b06a; border-color: #8a5f2a; }
+  .tagchip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: #1b1f27; }
+  .tagchip.fav { border-color: var(--accent); color: var(--accent); }
+  .scene { background: #12151b; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
+  .scene-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .scene-head input[type=text] { flex: 1 1 160px; width: auto; min-width: 0; font-weight: 600; }
+  .scene-track { display: flex; gap: 6px; align-items: center; font-size: 14px; background: #1b1f27; border-radius: 6px; padding: 4px 6px; }
+  .scene-track .tname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .warn { color: #f0b06a; font-size: 13px; }
+  .pick-box { display: grid; gap: 8px; }
+  .scene, .track, .pick-result { grid-template-columns: minmax(0, 1fr); }
+  #colMusic select { max-width: 100%; }
+  #colMusic .panel-box > * { min-width: 0; }
+  .pick-result { background: #12151b; border: 1px dashed var(--accent); border-radius: 8px; padding: 10px; display: grid; gap: 6px; }
   main.tab-panel #colPanel { display: block; }
   main.tab-panel #colFactions, main.tab-panel #colChron { display: none; }
   .panel-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
@@ -378,6 +402,7 @@
     <button data-tab="threads">Fios soltos <span id="threadCount"></span></button>
     <button data-tab="rumors">Boatos <span id="rumorCount"></span></button>
     <button data-tab="panel">Painel <span id="panelCount"></span></button>
+    <button data-tab="music">Músicas <span id="musicCount"></span></button>
   </nav>
 </header>
 
@@ -472,6 +497,37 @@
         <button class="primary" data-act="namegen">🎲 Gerar nomes</button>
       </div>
       <div id="nameOut" class="name-out"></div>
+    </div>
+  </section>
+  <section class="col" id="colMusic">
+    <h2><span>Trilha sonora</span></h2>
+    <div class="panel-grid">
+      <div class="panel-box" id="libraryBox">
+        <h3><span>Biblioteca</span><span class="row-tools"><button class="small" data-act="tagsmanage">🏷 Tags</button><button class="small" data-act="tracknew">Com detalhes…</button></span></h3>
+        <div class="row-tools">
+          <input type="text" id="quickUrl" placeholder="Cole o link da música" aria-label="Link da música">
+          <input type="text" id="quickName" placeholder="Nome (opcional)" aria-label="Nome da música">
+          <button class="primary small" data-act="trackquick">＋ Salvar</button>
+        </div>
+        <div class="row-tools">
+          <input type="text" id="trackSearch" placeholder="Buscar por nome…" aria-label="Buscar música por nome">
+          <select id="trackFilterTag" aria-label="Filtrar por tag"></select>
+          <select id="trackFilterTested" aria-label="Filtrar por testada"></select>
+        </div>
+        <div id="trackList" class="name-out"></div>
+      </div>
+      <div style="display:grid;gap:18px;min-width:0">
+        <div class="panel-box" id="pickBox">
+          <h3><span>Sorteio rápido</span></h3>
+          <div class="row-tools"><select id="pickTag" aria-label="Clima para sortear"></select><button class="primary small" data-act="musicpick">🎲 Sortear por clima</button></div>
+          <div id="pickChips" class="chips"></div>
+          <div id="pickResult"></div>
+        </div>
+        <div class="panel-box" id="playlistBox">
+          <h3><span>Trilha da sessão</span><button class="small" data-act="plnew">＋ Nova trilha</button></h3>
+          <div id="playlistArea"></div>
+        </div>
+      </div>
     </div>
   </section>
   <section class="col" id="colMap">
@@ -571,6 +627,8 @@
   var THREAD_TYPES = [['promessa', 'Promessa'], ['misterio', 'Mistério'], ['divida', 'Dívida'], ['ameaca', 'Ameaça'], ['pista', 'Pista']];
   var THREAD_STATUSES = [['aberto', 'Aberto'], ['resolvido', 'Resolvido'], ['abandonado', 'Abandonado']];
   var HOOK_STATUSES = [['disponivel', 'Disponível'], ['usado', 'Usado'], ['resolvido', 'Resolvido'], ['ignorado', 'Ignorado']];
+  // tags de clima padrão da trilha sonora
+  var DEFAULT_TAGS = ['taverna', 'tensão', 'perseguição', 'boss', 'tristeza', 'exploração', 'combate', 'mistério', 'calmaria', 'vitória', 'cidade', 'viagem'];
   var RUMOR_GRADES = [['verdadeiro', 'Verdadeiro'], ['exagerado', 'Exagerado'], ['falso', 'Falso']];
   var RUMOR_KINDS = [['avanco', 'Avanço'], ['reves', 'Revés'], ['conclusao', 'Objetivo concluído']];
   var RUMOR_END = 'Com base nisso, escreva 6 boatos que os jogadores poderiam ouvir em tavernas, mercados e estradas sobre os acontecimentos desta semana. ' +
@@ -784,7 +842,7 @@
   }
 
   /* ===================== ESTADO ===================== */
-  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], threads: [], rumors: [], settings: { staleWeeks: 4 }, panel: normalizePanel(null), undo: null }; }
+  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], threads: [], rumors: [], settings: { staleWeeks: 4 }, panel: normalizePanel(null), music: normalizeMusic(null), undo: null }; }
 
   function normalizeRumor(r) {
     if (!r || typeof r !== 'object') throw new Error('Boato inválido.');
@@ -1029,6 +1087,14 @@
     });
     // Painel de sessão (backups antigos não têm: abre com painel vazio)
     out.panel = normalizePanel(s.panel);
+    // Músicas (backups antigos não têm: abre com a biblioteca vazia e as tags padrão)
+    out.music = normalizeMusic(s.music);
+    var entIds = {}, sessIds = {};
+    out.factions.forEach(function (f) { entIds[f.id] = true; });
+    out.regions.forEach(function (r) { entIds[r.id] = true; });
+    out.panel.sessions.forEach(function (x) { sessIds[x.id] = true; });
+    Object.keys(out.music.themes).forEach(function (k) { if (!entIds[k]) delete out.music.themes[k]; });
+    out.music.playlists.forEach(function (pl) { if (!sessIds[pl.sessionId]) pl.sessionId = ''; });
     var stw = s.settings && typeof s.settings === 'object' ? Math.round(Number(s.settings.staleWeeks)) : NaN;
     out.settings = { staleWeeks: isFinite(stw) && stw >= 1 ? Math.min(52, stw) : 4 };
     out.undo = null; // o desfazer da última semana é mantido se vier no arquivo
@@ -1076,6 +1142,7 @@
     state.hooks.forEach(function (h) { if (h.factionId === id) h.factionId = ''; });
     state.threads.forEach(function (t) { if (t.factionId === id) t.factionId = ''; });
     state.rumors.forEach(function (r) { if (r.factionId === id) r.factionId = ''; });
+    delete state.music.themes[id];
     return n;
   }
   function deleteNpc(id) {
@@ -1337,6 +1404,7 @@
       banner +
       npcChips(npcsOf(f.id), 'NPCs: ') + regionChips(regionsOf(f.id)) +
       threadChips(state.threads.filter(function (t) { return t.factionId === f.id && t.status === 'aberto'; }), 'Fios: ') +
+      themeChip(f.id) +
       '<details><summary>Descrição e histórico</summary>' + desc + hist +
         '<button class="small" style="margin-top:6px" data-act="rumorphrases" data-id="' + f.id + '">💬 Boatos das frases</button></details>' +
       '<div class="actions">' + closedBtns +
@@ -1470,7 +1538,7 @@
     renderNpcList();
   }
 
-  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); renderThreadsTab(); renderRumorsTab(); renderPanelTab(); }
+  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); renderThreadsTab(); renderRumorsTab(); renderPanelTab(); renderMusicTab(); }
 
   /* ===================== RESUMO / CÓPIA ===================== */
   function weekSummary(n) {
@@ -1493,18 +1561,19 @@
     return lines.join('\n');
   }
 
-  function copyText(text) {
+  function copyText(text, okMsg, title) {
+    okMsg = okMsg || 'Resumo copiado!';
     function fallback() {
       var ta = document.createElement('textarea');
       ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
       document.body.appendChild(ta); ta.select();
       var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
       document.body.removeChild(ta);
-      if (ok) toast('Resumo copiado!');
-      else openModal('Copiar resumo', '<textarea rows="12" style="width:100%">' + esc(text) + '</textarea><p class="hint">Selecione e copie manualmente.</p>', null, 'Fechar');
+      if (ok) toast(okMsg);
+      else openModal(title || 'Copiar resumo', '<textarea rows="12" style="width:100%">' + esc(text) + '</textarea><p class="hint">Selecione e copie manualmente.</p>', null, 'Fechar');
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { toast('Resumo copiado!'); }, fallback);
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, fallback);
     } else fallback();
   }
 
@@ -1759,6 +1828,7 @@
     state.hooks.forEach(function (h) { if (h.regionId === id) h.regionId = ''; });
     state.threads.forEach(function (t) { if (t.regionId === id) t.regionId = ''; });
     state.rumors.forEach(function (r) { if (r.regionId === id) r.regionId = ''; });
+    delete state.music.themes[id];
   }
 
   function regionChips(list) {
@@ -1810,7 +1880,8 @@
       '<div class="sheet-grid">' + txt('Descrição', r.description) + txt('Anotações', r.notes) + '</div>' +
       '<div><div class="label">NPCs nesta região (' + npcs.length + ')</div>' +
         (npcs.length ? '<div style="margin-top:4px">' + npcChips(npcs) + '</div>' : '<p class="hint">Nenhum NPC. Defina a região na ficha do NPC.</p>') + '</div>' +
-      threadSection(state.threads.filter(function (t) { return t.regionId === r.id; }));
+      threadSection(state.threads.filter(function (t) { return t.regionId === r.id; })) +
+      '<div><div class="label">Tema musical</div>' + (themeChip(r.id) || '<p class="hint">Nenhum. Ligue uma música a esta região na aba Músicas.</p>') + '</div>';
     var form = openModal(r.name, body, null, 'Fechar');
     form.addEventListener('click', function (ev) {
       var c = ev.target.closest('[data-act=npcopen]');
@@ -1969,7 +2040,7 @@
   var addMode = false;       // "Adicionar marcador"
   var placingRegionId = null; // região esperando um clique no mapa
   function currentMap() { return findMap(currentMapId) || state.maps[0] || null; }
-  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; deadlineQueue = []; rumorWeekSel = null; panelSessionId = null; nameResults = []; }
+  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; deadlineQueue = []; rumorWeekSel = null; panelSessionId = null; nameResults = []; playlistId = null; pickTag = ''; }
 
   function pickImageFile() {
     return new Promise(function (res) {
@@ -3312,6 +3383,7 @@
   function deleteSession(se) {
     if (!se || !confirm('Excluir as anotações da sessão ' + se.number + (se.title ? ' (' + se.title + ')' : '') + '?')) return;
     state.panel.sessions = state.panel.sessions.filter(function (x) { return x !== se; });
+    state.music.playlists.forEach(function (pl) { if (pl.sessionId === se.id) pl.sessionId = ''; });
     panelSessionId = null;
     commit(); toast('Sessão excluída.');
   }
@@ -3341,6 +3413,7 @@
         '<label class="field"><span>Nº</span><input type="number" min="0" data-note-field="number" data-sess="' + id + '" value="' + se.number + '"></label>' +
         '<label class="field"><span>Data</span><input type="date" data-note-field="date" data-sess="' + id + '" value="' + esc(se.date) + '"></label>' +
         '<label class="field"><span>Título</span><input type="text" data-note-field="title" data-sess="' + id + '" value="' + esc(se.title) + '" placeholder="Ex.: O baile da Rosa Negra"></label></div>' +
+      sessionPlaylistHTML(se) +
       NOTE_FIELDS.map(function (f) {
         return '<div class="note-field"><div class="lbl"><span>' + f[1] + '</span>' +
           '<button class="small" data-act="note2thread" data-field="' + f[0] + '" title="Cria um fio solto com o trecho selecionado (ou a primeira linha)">🧵 Virar fio</button></div>' +
@@ -3793,6 +3866,358 @@
     $('panelCount').textContent = c ? (c.started ? '⚔ R' + c.round : '⚔') : '';
   }
 
+  /* ===================== TRILHA SONORA ===================== */
+  function normTag(t) { return String(t || '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ').slice(0, 30); }
+  function nameFromUrl(url) {
+    try {
+      var u = new URL(url), host = u.hostname.replace(/^www\./, '');
+      var id = u.searchParams.get('v') || u.pathname.split('/').filter(Boolean).pop() || '';
+      return host + (id ? ' · ' + decodeURIComponent(id).slice(0, 40) : '');
+    } catch (e) { return String(url).slice(0, 60); }
+  }
+  function normalizeTrack(t) {
+    if (!t || typeof t !== 'object') throw new Error('Música inválida.');
+    var url = String(t.url || '').trim();
+    if (!url) throw new Error('Há uma música sem link.');
+    var tags = Array.isArray(t.tags) ? t.tags.map(normTag).filter(function (x, i, a) { return x && a.indexOf(x) === i; }) : [];
+    return { id: String(t.id || uid()), name: String(t.name || '').trim() || nameFromUrl(url), url: url, tags: tags,
+      note: String(t.note || ''), tested: !!t.tested, favorite: !!t.favorite };
+  }
+  function normalizeMusic(m) {
+    var fresh = !m || typeof m !== 'object';
+    m = fresh ? {} : m;
+    var tracks = Array.isArray(m.tracks) ? m.tracks.map(normalizeTrack) : [];
+    var ids = {};
+    tracks.forEach(function (t) { if (ids[t.id]) t.id = uid(); ids[t.id] = true; });
+    var tags = [], seen = {};
+    function addTag(name, fav) { var n = normTag(name); if (!n || seen[n]) return; seen[n] = true; tags.push({ name: n, favorite: !!fav }); }
+    if (Array.isArray(m.tags)) m.tags.forEach(function (x) { if (x && typeof x === 'object') addTag(x.name, x.favorite); else addTag(x, false); });
+    else DEFAULT_TAGS.forEach(function (x) { addTag(x, false); });
+    tracks.forEach(function (t) { t.tags.forEach(function (x) { addTag(x, false); }); });
+    var themes = {};
+    if (m.themes && typeof m.themes === 'object') Object.keys(m.themes).forEach(function (k) { if (ids[m.themes[k]]) themes[k] = String(m.themes[k]); });
+    var playlists = Array.isArray(m.playlists) ? m.playlists.filter(function (x) { return x && typeof x === 'object'; }).map(function (pl) {
+      return { id: String(pl.id || uid()), name: String(pl.name || '').trim() || 'Trilha', sessionId: String(pl.sessionId || ''),
+        scenes: Array.isArray(pl.scenes) ? pl.scenes.filter(function (x) { return x && typeof x === 'object'; }).map(function (sc) {
+          return { id: String(sc.id || uid()), name: String(sc.name || '').trim() || 'Cena',
+            trackIds: Array.isArray(sc.trackIds) ? sc.trackIds.map(String).filter(function (id) { return ids[id]; }) : [] };
+        }) : [] };
+    }) : [];
+    return { tracks: tracks, tags: tags, themes: themes, playlists: playlists, lastPickId: ids[m.lastPickId] ? String(m.lastPickId) : '' };
+  }
+
+  var trackFilter = { q: '', tag: '', tested: '' };
+  var playlistId = null, pickTag = '';
+  function findTrack(id) { for (var i = 0; i < state.music.tracks.length; i++) if (state.music.tracks[i].id === id) return state.music.tracks[i]; return null; }
+  function findTag(name) { for (var i = 0; i < state.music.tags.length; i++) if (state.music.tags[i].name === name) return state.music.tags[i]; return null; }
+  function ensureTag(name) { var n = normTag(name); if (n && !findTag(n)) state.music.tags.push({ name: n, favorite: false }); return n; }
+  function playLine(t) { return '!play ' + t.url; }
+  function sortedTracks(list) { return list.slice().sort(function (a, b) { return (b.favorite - a.favorite) || a.name.localeCompare(b.name, 'pt-BR'); }); }
+  function sortedTags() { return state.music.tags.slice().sort(function (a, b) { return (b.favorite - a.favorite) || a.name.localeCompare(b.name, 'pt-BR'); }); }
+  function themeEntities(trackId) {
+    return Object.keys(state.music.themes).filter(function (k) { return state.music.themes[k] === trackId; }).map(function (k) {
+      var f = findFaction(k); if (f) return { id: k, name: f.name, kind: 'facção' };
+      var r = findRegion(k); if (r) return { id: k, name: r.name, kind: 'região' };
+      return null;
+    }).filter(Boolean);
+  }
+  function themeChip(entityId) {
+    var t = findTrack(state.music.themes[entityId]);
+    if (!t) return '';
+    return '<div class="chips"><span class="label" style="align-self:center">Tema: </span><button type="button" class="chip" data-act="musiccopy" data-track="' + t.id + '" title="Copiar !play">🎵 ' + esc(t.name) + (t.tested ? '' : ' ⚠') + '</button></div>';
+  }
+
+  function quickTrack() {
+    var url = $('quickUrl').value.trim(), name = $('quickName').value.trim();
+    if (!url) { toast('Cole o link da música.'); $('quickUrl').focus(); return; }
+    if (state.music.tracks.some(function (t) { return t.url === url; }) && !confirm('Esse link já está na biblioteca. Salvar de novo?')) return;
+    var t = normalizeTrack({ url: url, name: name });
+    state.music.tracks.push(t);
+    $('quickUrl').value = ''; $('quickName').value = '';
+    commit();
+    toast('Música salva: ' + t.name + '. Use "Editar" para pôr tags.');
+    $('quickUrl').focus();
+  }
+  function trackForm(t) {
+    var isNew = !t, d = t || { tags: [], tested: false };
+    var ents = state.factions.map(function (f) { return [f.id, 'Facção: ' + f.name]; }).concat(state.regions.slice().sort(byName).map(function (r) { return [r.id, 'Região: ' + r.name]; }));
+    var body =
+      '<label class="field"><span>Link *</span><input type="text" name="url" value="' + esc(d.url || '') + '" placeholder="https://…"></label>' +
+      '<label class="field"><span>Nome</span><input type="text" name="tname" maxlength="120" value="' + esc(isNew ? '' : d.name) + '" placeholder="Opcional"></label>' +
+      '<div class="field"><span style="font-size:13px;color:var(--muted)">Tags de clima</span><div class="chips">' + sortedTags().map(function (g, i) {
+        return '<label class="check tagchip' + (g.favorite ? ' fav' : '') + '"><input type="checkbox" name="tag' + i + '" value="' + esc(g.name) + '"' + (d.tags.indexOf(g.name) >= 0 ? ' checked' : '') + '> ' + esc(g.name) + '</label>';
+      }).join('') + '</div></div>' +
+      '<label class="field"><span>Tags novas (separadas por vírgula)</span><input type="text" name="newtags" placeholder="Ex.: floresta, ritual"></label>' +
+      '<label class="field"><span>Nota</span><textarea name="note" rows="2" placeholder="Ex.: começar em 0:45; volume baixo">' + esc(d.note || '') + '</textarea></label>' +
+      '<label class="check"><input type="checkbox" name="tested"' + (d.tested ? ' checked' : '') + '> Testada (o bot toca este link sem problemas)</label>' +
+      (ents.length ? '<div class="field"><span style="font-size:13px;color:var(--muted)">Tema de (facção ou região)</span><div class="chips">' + ents.map(function (e, i) {
+        var cur = !isNew && state.music.themes[e[0]] === t.id, other = state.music.themes[e[0]] && !cur ? findTrack(state.music.themes[e[0]]) : null;
+        return '<label class="check tagchip"><input type="checkbox" name="ent' + i + '" value="' + e[0] + '"' + (cur ? ' checked' : '') + '> ' + esc(e[1]) + (other ? ' <span class="hint">(hoje: ' + esc(other.name) + ')</span>' : '') + '</label>';
+      }).join('') + '</div></div>' : '');
+    var tagNames = sortedTags().map(function (g) { return g.name; });
+    openModal(isNew ? 'Nova música' : 'Editar música', body, function (form) {
+      var el = form.elements, url = el['url'].value.trim();
+      if (!url) return 'Cole o link da música.';
+      var tags = tagNames.filter(function (g, i) { return el['tag' + i].checked; });
+      el['newtags'].value.split(',').forEach(function (x) { var n = ensureTag(x); if (n && tags.indexOf(n) < 0) tags.push(n); });
+      var data = normalizeTrack({ id: isNew ? null : t.id, url: url, name: el['tname'].value, tags: tags, note: el['note'].value.trim(), tested: el['tested'].checked, favorite: isNew ? false : t.favorite });
+      var target;
+      if (isNew) { state.music.tracks.push(data); target = data; }
+      else { Object.keys(data).forEach(function (k) { t[k] = data[k]; }); target = t; }
+      ents.forEach(function (e, i) {
+        var on = el['ent' + i].checked;
+        if (on) state.music.themes[e[0]] = target.id;
+        else if (state.music.themes[e[0]] === target.id) delete state.music.themes[e[0]];
+      });
+      commit();
+      toast(isNew ? 'Música criada.' : 'Música atualizada.');
+    }, isNew ? 'Salvar música' : 'Salvar');
+  }
+  function deleteTrack(t) {
+    if (!t) return;
+    var uses = state.music.playlists.reduce(function (n, pl) { return n + pl.scenes.reduce(function (m, sc) { return m + sc.trackIds.filter(function (x) { return x === t.id; }).length; }, 0); }, 0);
+    if (!confirm('Excluir "' + t.name + '"?' + (uses ? '\n\nEla sai também de ' + uses + ' lugar(es) nas trilhas.' : ''))) return;
+    state.music.tracks = state.music.tracks.filter(function (x) { return x !== t; });
+    state.music.playlists.forEach(function (pl) { pl.scenes.forEach(function (sc) { sc.trackIds = sc.trackIds.filter(function (x) { return x !== t.id; }); }); });
+    Object.keys(state.music.themes).forEach(function (k) { if (state.music.themes[k] === t.id) delete state.music.themes[k]; });
+    if (state.music.lastPickId === t.id) state.music.lastPickId = '';
+    commit(); toast('Música excluída.');
+  }
+  function tagsModal() {
+    var tags = sortedTags();
+    var body = '<p class="hint" style="font-size:13px">Tags favoritas aparecem primeiro e viram atalhos no sorteio rápido.</p>' +
+      tags.map(function (g, i) {
+        var n = state.music.tracks.filter(function (t) { return t.tags.indexOf(g.name) >= 0; }).length;
+        return '<div class="party-row"><label class="check" style="flex:1"><input type="checkbox" name="fav' + i + '"' + (g.favorite ? ' checked' : '') + '> ★ ' + esc(g.name) +
+          ' <span class="hint">(' + n + ' música' + (n === 1 ? '' : 's') + ')</span></label><label class="check"><input type="checkbox" name="del' + i + '"> excluir</label></div>';
+      }).join('') +
+      '<label class="field"><span>Criar tags (separadas por vírgula)</span><input type="text" name="newtags" placeholder="Ex.: floresta, ritual, festa"></label>';
+    openModal('Tags de clima', body, function (form) {
+      var el = form.elements, removed = [];
+      tags.forEach(function (g, i) {
+        if (el['del' + i].checked) removed.push(g.name);
+        else findTag(g.name).favorite = el['fav' + i].checked;
+      });
+      state.music.tags = state.music.tags.filter(function (g) { return removed.indexOf(g.name) < 0; });
+      state.music.tracks.forEach(function (t) { t.tags = t.tags.filter(function (x) { return removed.indexOf(x) < 0; }); });
+      el['newtags'].value.split(',').forEach(ensureTag);
+      if (removed.indexOf(trackFilter.tag) >= 0) trackFilter.tag = '';
+      commit();
+      toast('Tags salvas.');
+    }, 'Salvar tags');
+  }
+
+  function filteredTracks() {
+    var q = trackFilter.q.trim().toLocaleLowerCase('pt-BR');
+    return sortedTracks(state.music.tracks.filter(function (t) {
+      if (q && t.name.toLocaleLowerCase('pt-BR').indexOf(q) < 0) return false;
+      if (trackFilter.tag === '__fav') { if (!t.favorite) return false; }
+      else if (trackFilter.tag && t.tags.indexOf(trackFilter.tag) < 0) return false;
+      if (trackFilter.tested === 'sim' && !t.tested) return false;
+      if (trackFilter.tested === 'nao' && t.tested) return false;
+      return true;
+    }));
+  }
+  function trackHTML(t) {
+    var ents = themeEntities(t.id);
+    return '<div class="track' + (t.favorite ? ' fav' : '') + '" data-track-card="' + t.id + '">' +
+      '<div class="track-top"><button class="star' + (t.favorite ? ' on' : '') + '" data-act="trackfav" data-track="' + t.id + '" aria-label="Favorita" title="Favorita">★</button>' +
+        '<span class="tname">' + esc(t.name) + '</span>' +
+        '<button class="small badge ' + (t.tested ? 'tested-yes' : 'tested-no') + '" data-act="tracktested" data-track="' + t.id + '" title="Clique para alternar">' + (t.tested ? '✓ Testada' : '⚠ Não testada') + '</button></div>' +
+      '<a href="' + esc(t.url) + '" target="_blank" rel="noopener noreferrer">' + esc(t.url) + '</a>' +
+      (t.tags.length ? '<div class="chips">' + t.tags.map(function (g) {
+        var tg = findTag(g);
+        return '<button type="button" class="tagchip' + (tg && tg.favorite ? ' fav' : '') + '" data-act="tagfilter" data-tag="' + esc(g) + '">' + esc(g) + '</button>';
+      }).join('') + '</div>' : '') +
+      (t.note ? '<div class="hint" style="font-size:13px;white-space:pre-wrap">' + esc(t.note) + '</div>' : '') +
+      (ents.length ? '<div class="hint" style="font-size:13px">🎵 Tema de ' + ents.map(function (e) { return esc(e.name) + ' (' + e.kind + ')'; }).join(', ') + '</div>' : '') +
+      '<div class="actions"><button class="small" data-act="musiccopy" data-track="' + t.id + '">📋 Copiar !play</button>' +
+        '<button class="small" data-act="trackedit" data-track="' + t.id + '">Editar</button>' +
+        '<button class="small danger" data-act="trackdel" data-track="' + t.id + '">Excluir</button></div></div>';
+  }
+  function renderTrackList() {
+    var list = filteredTracks();
+    $('trackList').innerHTML = list.length ? list.map(trackHTML).join('') :
+      '<div class="empty">' + (state.music.tracks.length ? 'Nenhuma música com esses filtros.' : 'Nenhuma música ainda. Cole um link acima e clique em <b>＋ Salvar</b>.') + '</div>';
+  }
+
+  /* ----- sorteio por clima ----- */
+  var lastPickTag = '';
+  // sorteia uma música da tag: prefere as testadas e não repete a anterior (se houver outra opção)
+  function pickByMood(tag) {
+    tag = normTag(tag);
+    if (!tag) { toast('Escolha um clima.'); return; }
+    var all = state.music.tracks.filter(function (t) { return t.tags.indexOf(tag) >= 0; });
+    if (!all.length) { toast('Nenhuma música com a tag "' + tag + '".'); return; }
+    var pool = all.filter(function (t) { return t.id !== state.music.lastPickId; });
+    if (!pool.length) pool = all;
+    var tested = pool.filter(function (t) { return t.tested; });
+    var t = pick(tested.length ? tested : pool);
+    state.music.lastPickId = t.id;
+    lastPickTag = tag; pickTag = tag;
+    save();
+    renderPick();
+    toast('Sorteada: ' + t.name + (t.tested ? '' : ' (⚠ ainda não testada)'));
+    return t;
+  }
+  function renderPick() {
+    var tags = sortedTags(), sel = $('pickTag');
+    if (!pickTag || !findTag(pickTag)) pickTag = tags.length ? tags[0].name : '';
+    sel.innerHTML = tags.length ? tags.map(function (g) {
+      var n = state.music.tracks.filter(function (t) { return t.tags.indexOf(g.name) >= 0; }).length;
+      return '<option value="' + esc(g.name) + '"' + (g.name === pickTag ? ' selected' : '') + '>' + (g.favorite ? '★ ' : '') + esc(g.name) + ' (' + n + ')</option>';
+    }).join('') : '<option value="">Nenhuma tag</option>';
+    var favs = tags.filter(function (g) { return g.favorite; });
+    $('pickChips').innerHTML = favs.map(function (g) { return '<button type="button" class="tagchip fav" data-act="musicpicktag" data-tag="' + esc(g.name) + '">🎲 ' + esc(g.name) + '</button>'; }).join('');
+    var t = findTrack(state.music.lastPickId);
+    $('pickResult').innerHTML = t && lastPickTag ? '<div class="pick-result"><div class="label">Sorteada em "' + esc(lastPickTag) + '"</div>' +
+      '<b>' + esc(t.name) + '</b>' + (t.tested ? '' : '<span class="warn">⚠ Ainda não testada no bot.</span>') +
+      '<a href="' + esc(t.url) + '" target="_blank" rel="noopener noreferrer">' + esc(t.url) + '</a>' +
+      '<div class="row-tools"><button class="primary small" data-act="musiccopy" data-track="' + t.id + '">📋 Copiar !play</button>' +
+      '<button class="small" data-act="musicpick">🎲 Sortear outra</button></div></div>' : '';
+  }
+
+  /* ----- trilhas por sessão ----- */
+  function findPlaylist(id) { for (var i = 0; i < state.music.playlists.length; i++) if (state.music.playlists[i].id === id) return state.music.playlists[i]; return null; }
+  function currentPlaylist() { return findPlaylist(playlistId) || state.music.playlists[state.music.playlists.length - 1] || null; }
+  function findScene(id, pl) { pl = pl || currentPlaylist(); if (!pl) return null; for (var i = 0; i < pl.scenes.length; i++) if (pl.scenes[i].id === id) return pl.scenes[i]; return null; }
+  function sessionLabel(id) { var se = state.panel.sessions.filter(function (x) { return x.id === id; })[0]; return se ? 'Sessão ' + se.number + (se.title ? ' — ' + se.title : '') : ''; }
+  function playlistForm(pl, sessionId) {
+    var isNew = !pl, d = pl || { name: '', sessionId: sessionId || '' };
+    var sessions = state.panel.sessions.slice().sort(function (a, b) { return b.number - a.number; });
+    if (isNew && !d.sessionId && sessions.length) d.sessionId = sessions[0].id;
+    var body = '<label class="field"><span>Nome da trilha *</span><input type="text" name="plname" maxlength="80" value="' + esc(d.name || (d.sessionId ? 'Trilha da ' + sessionLabel(d.sessionId).split(' — ')[0].toLowerCase() : 'Nova trilha')) + '"></label>' +
+      (sessions.length ? '<label class="field"><span>Sessão do painel</span><select name="plsess"><option value="">Nenhuma</option>' + sessions.map(function (x) {
+        return '<option value="' + x.id + '"' + (x.id === d.sessionId ? ' selected' : '') + '>' + esc(sessionLabel(x.id)) + '</option>';
+      }).join('') + '</select></label>' : '<p class="hint">Crie sessões na aba Painel para ligar a trilha a uma sessão.</p>');
+    openModal(isNew ? 'Nova trilha' : 'Editar trilha', body, function (form) {
+      var name = form.elements['plname'].value.trim();
+      if (!name) return 'Dê um nome à trilha.';
+      var sid = form.elements['plsess'] ? form.elements['plsess'].value : '';
+      if (isNew) {
+        var np = { id: uid(), name: name, sessionId: sid, scenes: [{ id: uid(), name: 'Abertura', trackIds: [] }] };
+        state.music.playlists.push(np);
+        playlistId = np.id;
+      } else { pl.name = name; pl.sessionId = sid; }
+      commit();
+      toast(isNew ? 'Trilha criada. Adicione cenas e músicas.' : 'Trilha atualizada.');
+    }, isNew ? 'Criar trilha' : 'Salvar');
+  }
+  function duplicatePlaylist(pl) {
+    if (!pl) return;
+    var copy = { id: uid(), name: pl.name + ' (cópia)', sessionId: '', scenes: pl.scenes.map(function (sc) { return { id: uid(), name: sc.name, trackIds: sc.trackIds.slice() }; }) };
+    state.music.playlists.push(copy);
+    playlistId = copy.id;
+    commit();
+    toast('Trilha duplicada. Ligue a cópia a outra sessão em "Editar".');
+  }
+  function deletePlaylist(pl) {
+    if (!pl || !confirm('Excluir a trilha "' + pl.name + '"? As músicas continuam na biblioteca.')) return;
+    state.music.playlists = state.music.playlists.filter(function (x) { return x !== pl; });
+    playlistId = null;
+    commit(); toast('Trilha excluída.');
+  }
+  function addScene() {
+    var pl = currentPlaylist();
+    if (!pl) return;
+    var inp = $('sceneName'), name = inp ? inp.value.trim() : '';
+    pl.scenes.push({ id: uid(), name: name || 'Cena ' + (pl.scenes.length + 1), trackIds: [] });
+    commit();
+    var again = $('sceneName'); if (again) again.focus();
+  }
+  function moveScene(id, dir) {
+    var pl = currentPlaylist(), i = pl.scenes.findIndex(function (x) { return x.id === id; }), j = i + dir;
+    if (i < 0 || j < 0 || j >= pl.scenes.length) return;
+    var sc = pl.scenes.splice(i, 1)[0]; pl.scenes.splice(j, 0, sc);
+    commit();
+  }
+  function deleteScene(id) {
+    var pl = currentPlaylist(), sc = findScene(id);
+    if (!sc || !confirm('Excluir a cena "' + sc.name + '"?')) return;
+    pl.scenes = pl.scenes.filter(function (x) { return x !== sc; });
+    commit();
+  }
+  function addTrackToScene(id) {
+    var sc = findScene(id), sel = document.querySelector('[data-scene-add="' + id + '"]');
+    if (!sc || !sel || !sel.value) { toast('Escolha uma música da biblioteca.'); return; }
+    sc.trackIds.push(sel.value);
+    commit();
+  }
+  function moveSceneTrack(id, i, dir) {
+    var sc = findScene(id), j = i + dir;
+    if (!sc || j < 0 || j >= sc.trackIds.length) return;
+    var x = sc.trackIds.splice(i, 1)[0]; sc.trackIds.splice(j, 0, x);
+    commit();
+  }
+  function removeSceneTrack(id, i) { var sc = findScene(id); if (!sc) return; sc.trackIds.splice(i, 1); commit(); }
+  // Formato do bot: uma linha "!play link" por música, nada além disso
+  function commandsFor(pl, scene) {
+    var scenes = scene ? [scene] : pl.scenes, lines = [], untested = [];
+    scenes.forEach(function (sc) { sc.trackIds.forEach(function (id) { var t = findTrack(id); if (!t) return; lines.push(playLine(t)); if (!t.tested && untested.indexOf(t.name) < 0) untested.push(t.name); }); });
+    return { text: lines.join('\n'), count: lines.length, untested: untested };
+  }
+  function copyCommands(pl, scene) {
+    if (!pl) return;
+    var c = commandsFor(pl, scene);
+    if (!c.count) { toast(scene ? 'Esta cena ainda não tem músicas.' : 'Esta trilha ainda não tem músicas.'); return; }
+    copyText(c.text, 'Comandos copiados!' + (c.untested.length ? ' ⚠ Não testada(s): ' + c.untested.join(', ') + '.' : ''), 'Copiar comandos');
+  }
+  function sessionPlaylistHTML(se) {
+    var pls = state.music.playlists.filter(function (pl) { return pl.sessionId === se.id; });
+    return '<div class="chips"><span class="label" style="align-self:center">Trilha: </span>' +
+      (pls.length ? pls.map(function (pl) { return '<button type="button" class="chip" data-act="plopen" data-pl="' + pl.id + '">🎵 ' + esc(pl.name) + '</button>'; }).join('') :
+        '<button type="button" class="chip" data-act="plnewfor" data-sess="' + se.id + '">🎵 Criar trilha desta sessão</button>') + '</div>';
+  }
+  function renderPlaylist() {
+    var pl = currentPlaylist(), area = $('playlistArea');
+    if (!pl) { area.innerHTML = '<div class="empty">Nenhuma trilha. Clique em <b>＋ Nova trilha</b> e monte as cenas da sessão.</div>'; return; }
+    playlistId = pl.id;
+    var lib = sortedTracks(state.music.tracks);
+    var libOpts = '<option value="">Escolha uma música…</option>' + lib.map(function (t) {
+      return '<option value="' + t.id + '">' + (t.favorite ? '★ ' : '') + esc(t.name) + (t.tags.length ? ' [' + esc(t.tags.join(', ')) + ']' : '') + (t.tested ? '' : ' ⚠') + '</option>';
+    }).join('');
+    var all = commandsFor(pl, null);
+    area.innerHTML =
+      '<div class="row-tools"><select id="playlistSelect" aria-label="Trilha">' + state.music.playlists.map(function (x) {
+        return '<option value="' + x.id + '"' + (x.id === pl.id ? ' selected' : '') + '>' + esc(x.name) + (x.sessionId ? ' · ' + esc(sessionLabel(x.sessionId).split(' — ')[0]) : '') + '</option>';
+      }).join('') + '</select>' +
+      '<button class="small" data-act="pledit">Editar</button><button class="small" data-act="pldup">⧉ Duplicar</button><button class="small danger" data-act="pldel">Excluir</button></div>' +
+      (pl.sessionId ? '<p class="hint">Ligada à ' + esc(sessionLabel(pl.sessionId)) + '.</p>' : '') +
+      '<div class="row-tools"><button class="primary small" data-act="plcopy">📋 Copiar comandos da trilha (' + all.count + ')</button>' +
+        (all.untested.length ? '<span class="warn">⚠ ' + all.untested.length + ' música(s) não testada(s)</span>' : '') + '</div>' +
+      pl.scenes.map(function (sc, si) {
+        var c = commandsFor(pl, sc);
+        return '<div class="scene" data-scene-card="' + sc.id + '"><div class="scene-head">' +
+          '<input type="text" data-scene-name="' + sc.id + '" value="' + esc(sc.name) + '" maxlength="80" aria-label="Nome da cena">' +
+          '<button class="small" data-act="sceneup" data-scene="' + sc.id + '"' + (si === 0 ? ' disabled' : '') + ' aria-label="Subir cena">↑</button>' +
+          '<button class="small" data-act="scenedown" data-scene="' + sc.id + '"' + (si === pl.scenes.length - 1 ? ' disabled' : '') + ' aria-label="Descer cena">↓</button>' +
+          '<button class="small" data-act="scenecopy" data-scene="' + sc.id + '">📋 Copiar comandos</button>' +
+          '<button class="small danger" data-act="scenedel" data-scene="' + sc.id + '" aria-label="Excluir cena">×</button></div>' +
+          (c.untested.length ? '<div class="warn">⚠ Ainda não testada(s): ' + esc(c.untested.join(', ')) + '</div>' : '') +
+          (sc.trackIds.length ? sc.trackIds.map(function (id, i) {
+            var t = findTrack(id);
+            return '<div class="scene-track"><span class="hint">' + (i + 1) + '.</span><span class="tname">' + esc(t.name) + '</span>' + (t.tested ? '' : '<span class="warn" title="Não testada">⚠</span>') +
+              '<button class="small" data-act="stup" data-scene="' + sc.id + '" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Subir">↑</button>' +
+              '<button class="small" data-act="stdown" data-scene="' + sc.id + '" data-i="' + i + '"' + (i === sc.trackIds.length - 1 ? ' disabled' : '') + ' aria-label="Descer">↓</button>' +
+              '<button class="small danger" data-act="stdel" data-scene="' + sc.id + '" data-i="' + i + '" aria-label="Tirar da cena">×</button></div>';
+          }).join('') : '<p class="hint">Nenhuma música nesta cena.</p>') +
+          (lib.length ? '<div class="row-tools"><select data-scene-add="' + sc.id + '" aria-label="Música para adicionar">' + libOpts + '</select><button class="small" data-act="sceneadd" data-scene="' + sc.id + '">＋ Música</button></div>' : '') +
+          '</div>';
+      }).join('') +
+      '<div class="row-tools"><input type="text" id="sceneName" placeholder="Nova cena (ex.: Chegada à taverna)" maxlength="80" aria-label="Nome da nova cena">' +
+      '<button class="small" data-act="scenenew">＋ Cena</button></div>';
+  }
+
+  function renderMusicTab() {
+    fillSelect($('trackFilterTag'), [['', 'Todas as tags'], ['__fav', '★ Só favoritas']].concat(sortedTags().map(function (g) { return [g.name, (g.favorite ? '★ ' : '') + g.name]; })), trackFilter.tag);
+    trackFilter.tag = $('trackFilterTag').value;
+    fillSelect($('trackFilterTested'), [['', 'Testadas e não testadas'], ['sim', 'Só testadas'], ['nao', 'Só não testadas']], trackFilter.tested);
+    renderTrackList();
+    renderPick();
+    renderPlaylist();
+    $('musicCount').textContent = state.music.tracks.length ? '(' + state.music.tracks.length + ')' : '';
+  }
+
   /* ===================== IMPORTAR / EXPORTAR ===================== */
   function exportJSON() {
     lastJob = collectImages().then(function (images) {
@@ -3899,6 +4324,18 @@
   $('btnReset').addEventListener('click', function () {
     if (!confirm('Apagar todas as facções e a crônica e começar um mundo novo? (Exporte antes se quiser guardar.)')) return;
     state = emptyState(); editingEntry = null; taggingEntry = null; resetUI(); lastJob = replaceImages({}); commit(); toast('Mundo novo criado.');
+  });
+  // músicas
+  $('quickUrl').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); quickTrack(); } });
+  $('quickName').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); quickTrack(); } });
+  $('trackSearch').addEventListener('input', function (ev) { trackFilter.q = ev.target.value; renderTrackList(); });
+  $('trackFilterTag').addEventListener('change', function (ev) { trackFilter.tag = ev.target.value; renderTrackList(); });
+  $('trackFilterTested').addEventListener('change', function (ev) { trackFilter.tested = ev.target.value; renderTrackList(); });
+  $('pickTag').addEventListener('change', function (ev) { pickTag = ev.target.value; });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.id === 'playlistSelect') { playlistId = t.value; renderPlaylist(); }
+    if (t.dataset && t.dataset.sceneName) { var sc = findScene(t.dataset.sceneName); if (sc) { sc.name = t.value.trim() || 'Cena'; commit(); } }
   });
   // anotações: salvamento automático enquanto digita
   var noteTimer = null;
@@ -4028,6 +4465,31 @@
         if (h2) { var linkedT = threadOfHook(h2.id); if (linkedT) threadForm(linkedT); else threadForm(null, threadFromHook(h2)); }
         break;
       case 'threadquick': quickThread(); break;
+      case 'trackquick': quickTrack(); break;
+      case 'tracknew': trackForm(null); break;
+      case 'trackedit': trackForm(findTrack(b.dataset.track)); break;
+      case 'trackdel': deleteTrack(findTrack(b.dataset.track)); break;
+      case 'trackfav': var tf = findTrack(b.dataset.track); if (tf) { tf.favorite = !tf.favorite; commit(); } break;
+      case 'tracktested': var tt = findTrack(b.dataset.track); if (tt) { tt.tested = !tt.tested; commit(); toast(tt.tested ? 'Marcada como testada.' : 'Marcada como não testada.'); } break;
+      case 'musiccopy': var tc = findTrack(b.dataset.track); if (tc) copyText(playLine(tc), tc.tested ? 'Comando copiado!' : 'Comando copiado! ⚠ Esta música ainda não foi testada.', 'Copiar comando'); break;
+      case 'tagsmanage': tagsModal(); break;
+      case 'tagfilter': trackFilter.tag = b.dataset.tag; renderMusicTab(); break;
+      case 'musicpick': pickByMood($('pickTag').value); break;
+      case 'musicpicktag': $('pickTag').value = b.dataset.tag; pickByMood(b.dataset.tag); break;
+      case 'plnew': playlistForm(null, b.dataset.sess || ''); break;
+      case 'plnewfor': playlistForm(null, b.dataset.sess); break;
+      case 'plopen': playlistId = b.dataset.pl; setTab('music'); renderMusicTab(); break;
+      case 'pledit': playlistForm(currentPlaylist()); break;
+      case 'pldup': duplicatePlaylist(currentPlaylist()); break;
+      case 'pldel': deletePlaylist(currentPlaylist()); break;
+      case 'plcopy': copyCommands(currentPlaylist(), null); break;
+      case 'scenenew': addScene(); break;
+      case 'scenecopy': copyCommands(currentPlaylist(), findScene(b.dataset.scene)); break;
+      case 'sceneup': case 'scenedown': moveScene(b.dataset.scene, act === 'sceneup' ? -1 : 1); break;
+      case 'scenedel': deleteScene(b.dataset.scene); break;
+      case 'sceneadd': addTrackToScene(b.dataset.scene); break;
+      case 'stup': case 'stdown': moveSceneTrack(b.dataset.scene, Number(b.dataset.i), act === 'stup' ? -1 : 1); break;
+      case 'stdel': removeSceneTrack(b.dataset.scene, Number(b.dataset.i)); break;
       case 'sessnew': newSession(); break;
       case 'sesspick': panelSessionId = b.dataset.sess; $('noteSearch').value = ''; renderPanelTab(); break;
       case 'sessdel': deleteSession(findSession(b.dataset.sess)); break;
@@ -4158,6 +4620,7 @@
     playersHTML: function (scope) { return playersHTML(playersRumors(scope)); },
     setD20: function (fn) { d20Override = fn || null; },
     combat: function () { return clone(state.panel.combat); },
+    commands: function (plId, sceneId) { var pl = findPlaylist(plId); return pl ? commandsFor(pl, sceneId ? findScene(sceneId, pl) : null).text : ''; },
     view: function () { var m = currentMap(); return m ? clone(mapView[m.id] || null) : null; },
     deleteFaction: function (id) { var n = deleteFaction(id); commit(); return n; },
     setState: function (s) { state = normalizeState(s); commit(); }
