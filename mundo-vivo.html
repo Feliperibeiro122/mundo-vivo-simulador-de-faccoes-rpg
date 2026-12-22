@@ -70,7 +70,32 @@
   .toolbar-secondary { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1400px; margin: 8px auto 0; }
 
   .tabs { display: flex; max-width: 1400px; margin: 8px auto 0; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-  #colHooks, #colThreads, #colRumors, #colPanel, #colMusic { display: none; grid-column: 1 / -1; }
+  #colHooks, #colThreads, #colRumors, #colPanel, #colMusic, #colWeb { display: none; grid-column: 1 / -1; }
+  main.tab-web #colWeb { display: block; }
+  main.tab-web #colFactions, main.tab-web #colChron { display: none; }
+  .web-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+  .web-viewport { position: relative; height: min(72vh, 760px); min-height: 340px; overflow: hidden; background: radial-gradient(ellipse at center, #161a22, #0b0d11); border: 1px solid var(--line); border-radius: var(--radius); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  .web-viewport.linking { cursor: crosshair; }
+  .web-viewport svg { width: 100%; height: 100%; display: block; }
+  .web-viewport .wnode { cursor: pointer; }
+  .web-viewport .wlink { cursor: pointer; }
+  .web-hint { position: absolute; left: 10px; top: 10px; right: 62px; background: rgba(217,173,82,.92); color: #1b1408; font-weight: 600; font-size: 13px; border-radius: 8px; padding: 6px 10px; pointer-events: none; }
+  .web-hint:empty { display: none; }
+  .web-zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .web-zoom button { width: 40px; height: 40px; padding: 0; font-size: 18px; background: rgba(31,35,44,.92); }
+  .web-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .web-side .panel-box p { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .legend { display: grid; gap: 4px; font-size: 13px; }
+  .legend .item { display: flex; align-items: center; gap: 8px; }
+  .filter-chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: #12151b; min-height: 0; }
+  .filter-chip.off { opacity: .4; text-decoration: line-through; }
+  .web-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; align-items: center; }
+  .web-tools input[type=text], .web-tools select { width: auto; min-width: 0; flex: 1 1 130px; max-width: 100%; }
+  .web-tools button.on { border-color: var(--accent); color: var(--accent); background: rgba(217,173,82,.12); }
+  .link-row { display: flex; align-items: center; gap: 6px; font-size: 13px; background: #12151b; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+  .link-row:hover { border-color: #4a5160; }
+  .path-text { font-size: 13px; background: rgba(217,173,82,.1); border: 1px dashed var(--accent); border-radius: 8px; padding: 6px 8px; word-break: break-word; }
+  @media (max-width: 900px) { .web-grid { grid-template-columns: 1fr; } }
   main.tab-music #colMusic { display: block; }
   main.tab-music #colFactions, main.tab-music #colChron { display: none; }
   .track { background: #12151b; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
@@ -403,6 +428,7 @@
     <button data-tab="rumors">Boatos <span id="rumorCount"></span></button>
     <button data-tab="panel">Painel <span id="panelCount"></span></button>
     <button data-tab="music">Músicas <span id="musicCount"></span></button>
+    <button data-tab="web">Teia <span id="webCount"></span></button>
   </nav>
 </header>
 
@@ -530,6 +556,41 @@
       </div>
     </div>
   </section>
+  <section class="col" id="colWeb">
+    <h2><span>Teia de relações</span></h2>
+    <div class="web-tools" id="webMasterTools">
+      <button class="primary" data-act="webimport" title="Traz NPCs, facções e regiões como nós ligados ao original">⇩ Importar do Mundo Vivo</button>
+      <button data-act="webnode">＋ Nó</button>
+      <button data-act="weblinkmode" id="webLinkBtn" title="Arraste de um nó a outro, ou toque em dois nós">🔗 Ligar nós</button>
+      <button data-act="websuggest">💡 Sugerir fios</button>
+      <button data-act="webrelayout" title="Reorganiza os nós que não foram fixados">↻ Reorganizar</button>
+    </div>
+    <div class="web-tools">
+      <button data-act="webmode" id="webModeBtn">🕸 Modo teia</button>
+      <button data-act="webplayers" id="webPlayersBtn">👁 Modo jogadores</button>
+      <button data-act="webscreen" title="Abre uma tela limpa, sem controles, para Discord ou OBS">🖥 Tela dos jogadores</button>
+      <button data-act="webpng">🖼 Exportar PNG</button>
+      <input type="text" id="webSearch" list="webNames" placeholder="Buscar nó por nome…" aria-label="Buscar nó por nome"><datalist id="webNames"></datalist>
+    </div>
+    <div class="web-tools" id="webFilters"></div>
+    <div class="web-grid">
+      <div class="web-viewport" id="webViewport">
+        <svg id="webSvg" xmlns="http://www.w3.org/2000/svg" aria-label="Teia de relações"></svg>
+        <div class="web-hint" id="webHint"></div>
+        <div class="web-zoom"><button type="button" data-act="webzoomin" aria-label="Aproximar">＋</button><button type="button" data-act="webzoomout" aria-label="Afastar">−</button><button type="button" data-act="webfit" aria-label="Ajustar à tela" title="Ajustar à tela">⤢</button></div>
+      </div>
+      <div class="web-side">
+        <div class="panel-box" id="webDetail"></div>
+        <div class="panel-box" id="webPathBox">
+          <h3><span>Caminho entre dois nós</span></h3>
+          <div class="row-tools"><select id="pathFrom" aria-label="De"></select><select id="pathTo" aria-label="Até"></select></div>
+          <div class="row-tools"><button class="small primary" data-act="webpath">Mostrar caminho</button><button class="small" data-act="webpathclear">Limpar</button></div>
+          <div id="pathText"></div>
+        </div>
+        <div class="panel-box" id="webLegend"></div>
+      </div>
+    </div>
+  </section>
   <section class="col" id="colMap">
     <h2><span>Mapa</span></h2>
     <div class="map-tools">
@@ -627,6 +688,12 @@
   var THREAD_TYPES = [['promessa', 'Promessa'], ['misterio', 'Mistério'], ['divida', 'Dívida'], ['ameaca', 'Ameaça'], ['pista', 'Pista']];
   var THREAD_STATUSES = [['aberto', 'Aberto'], ['resolvido', 'Resolvido'], ['abandonado', 'Abandonado']];
   var HOOK_STATUSES = [['disponivel', 'Disponível'], ['usado', 'Usado'], ['resolvido', 'Resolvido'], ['ignorado', 'Ignorado']];
+  // Teia: tipos de nó e de fio
+  var WEB_NODE_TYPES = [['personagem', 'Personagem', '#6aa5e8'], ['faccao', 'Facção', '#d9ad52'], ['regiao', 'Região', '#5fbf77'], ['objeto', 'Objeto', '#e0a35a'], ['misterio', 'Mistério', '#b082e6']];
+  var WEB_LINK_TYPES = [['alianca', 'Aliança', '#5fbf77', ''], ['rivalidade', 'Rivalidade', '#e06363', '9 6'], ['familia', 'Família', '#6aa5e8', ''],
+    ['segredo', 'Segredo', '#b082e6', '2 6'], ['divida', 'Dívida', '#e0a35a', '9 6'], ['romance', 'Romance', '#e57fb0', ''], ['outro', 'Outro', '#9aa3b2', '2 6']];
+  var WEB_REF_TYPE = { npc: 'personagem', faction: 'faccao', region: 'regiao' };
+  var WEB_DIRECTIONS = [['seta', 'Com seta (de → para)'], ['sem', 'Sem seta'], ['mutua', 'Mútua (↔)']];
   // tags de clima padrão da trilha sonora
   var DEFAULT_TAGS = ['taverna', 'tensão', 'perseguição', 'boss', 'tristeza', 'exploração', 'combate', 'mistério', 'calmaria', 'vitória', 'cidade', 'viagem'];
   var RUMOR_GRADES = [['verdadeiro', 'Verdadeiro'], ['exagerado', 'Exagerado'], ['falso', 'Falso']];
@@ -842,7 +909,7 @@
   }
 
   /* ===================== ESTADO ===================== */
-  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], threads: [], rumors: [], settings: { staleWeeks: 4 }, panel: normalizePanel(null), music: normalizeMusic(null), undo: null }; }
+  function emptyState() { return { version: 4, week: 0, factions: [], chronicle: [], npcs: [], maps: [], regions: [], hooks: [], hookTemplates: [], threads: [], rumors: [], settings: { staleWeeks: 4 }, panel: normalizePanel(null), music: normalizeMusic(null), web: normalizeWeb(null), undo: null }; }
 
   function normalizeRumor(r) {
     if (!r || typeof r !== 'object') throw new Error('Boato inválido.');
@@ -1095,6 +1162,13 @@
     out.panel.sessions.forEach(function (x) { sessIds[x.id] = true; });
     Object.keys(out.music.themes).forEach(function (k) { if (!entIds[k]) delete out.music.themes[k]; });
     out.music.playlists.forEach(function (pl) { if (!sessIds[pl.sessionId]) pl.sessionId = ''; });
+    // Teia (backups antigos não têm: abre vazia). Nós importados seguem o nome do original;
+    // se o original sumiu, o nó vira manual e fica marcado como removido.
+    out.web = normalizeWeb(s.web);
+    syncWebRefs(out.web, out);
+    var thIds = {};
+    out.threads.forEach(function (t) { thIds[t.id] = true; });
+    out.web.links.forEach(function (l) { if (!thIds[l.threadId]) l.threadId = ''; });
     var stw = s.settings && typeof s.settings === 'object' ? Math.round(Number(s.settings.staleWeeks)) : NaN;
     out.settings = { staleWeeks: isFinite(stw) && stw >= 1 ? Math.min(52, stw) : 4 };
     out.undo = null; // o desfazer da última semana é mantido se vier no arquivo
@@ -1107,11 +1181,18 @@
   var deadlineQueue = []; // fios com prazo vencido esperando a decisão do mestre // facções que concluíram objetivo e ainda não responderam "tomou alguma região?"
   var lastJob = Promise.resolve(); // última tarefa assíncrona (imagens), usada nos testes
 
+  var loadFailed = false;
   function load() {
+    var raw = null;
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
+      raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return normalizeState(JSON.parse(raw));
-    } catch (e) { console.warn('Falha ao carregar o mundo salvo:', e); }
+    } catch (e) {
+      console.warn('Falha ao carregar o mundo salvo:', e);
+      // nunca perder dados: guarda o texto original antes que algo seja gravado por cima
+      try { if (raw) localStorage.setItem(STORAGE_KEY + '.copia-de-seguranca', raw); } catch (e2) { /* sem espaço */ }
+      loadFailed = true;
+    }
     return emptyState();
   }
   function save() {
@@ -1134,6 +1215,7 @@
     return out.sort(function (a, b) { return b.week.week - a.week.week; });
   }
   function deleteFaction(id) {
+    webOrphan(id);
     var gone = findFaction(id);
     if (gone) state.regions.forEach(function (r) { if (r.factionId === id) setControl(r, '', state.week + 1, 'a facção ' + gone.name + ' foi excluída'); });
     state.factions = state.factions.filter(function (x) { return x.id !== id; });
@@ -1146,6 +1228,7 @@
     return n;
   }
   function deleteNpc(id) {
+    webOrphan(id);
     state.npcs = state.npcs.filter(function (x) { return x.id !== id; });
     state.hooks.forEach(function (h) { if (h.npcId === id) h.npcId = ''; });
     state.threads.forEach(function (t) { if (t.npcId === id) t.npcId = ''; });
@@ -1406,7 +1489,8 @@
       threadChips(state.threads.filter(function (t) { return t.factionId === f.id && t.status === 'aberto'; }), 'Fios: ') +
       themeChip(f.id) +
       '<details><summary>Descrição e histórico</summary>' + desc + hist +
-        '<button class="small" style="margin-top:6px" data-act="rumorphrases" data-id="' + f.id + '">💬 Boatos das frases</button></details>' +
+        '<button class="small" style="margin-top:6px" data-act="rumorphrases" data-id="' + f.id + '">💬 Boatos das frases</button> ' +
+        '<button class="small" style="margin-top:6px" data-act="webview" data-kind="faction" data-id="' + f.id + '">🕸 Ver na teia</button></details>' +
       '<div class="actions">' + closedBtns +
         '<button class="small" data-act="edit" data-id="' + f.id + '">Editar</button>' +
         '<button class="small danger" data-act="delete" data-id="' + f.id + '" aria-label="Excluir">Excluir</button></div>' +
@@ -1538,7 +1622,7 @@
     renderNpcList();
   }
 
-  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); renderThreadsTab(); renderRumorsTab(); renderPanelTab(); renderMusicTab(); }
+  function render() { renderHeader(); renderFactions(); renderChronicle(); renderNpcs(); renderMapTab(); renderHooksTab(); renderThreadsTab(); renderRumorsTab(); renderPanelTab(); renderMusicTab(); renderWebTab(); }
 
   /* ===================== RESUMO / CÓPIA ===================== */
   function weekSummary(n) {
@@ -1784,9 +1868,10 @@
     drawSecret();
     box.addEventListener('click', function (ev) { if (ev.target.closest('[data-act=npcsecret]')) { revealed[n.id] = !revealed[n.id]; drawSecret(); } });
     var foot = form.querySelector('.modal-foot');
-    foot.insertAdjacentHTML('afterbegin', '<button type="button" class="danger" data-del>Excluir</button><button type="button" data-ed>Editar</button>');
+    foot.insertAdjacentHTML('afterbegin', '<button type="button" class="danger" data-del>Excluir</button><button type="button" data-ed>Editar</button><button type="button" data-webview>🕸 Ver na teia</button>');
     foot.style.justifyContent = 'space-between';
     foot.querySelector('[data-ed]').addEventListener('click', function () { closeModal(); npcForm(n); });
+    foot.querySelector('[data-webview]').addEventListener('click', function () { closeModal(); viewInWeb('npc', n.id); });
     foot.querySelector('[data-del]').addEventListener('click', function () {
       if (!confirm('Excluir o NPC "' + n.name + '"? As marcações dele na crônica também serão removidas.')) return;
       deleteNpc(n.id); closeModal(); commit(); toast('NPC excluído.');
@@ -1823,6 +1908,7 @@
   }
 
   function deleteRegion(id) {
+    webOrphan(id);
     state.regions = state.regions.filter(function (r) { return r.id !== id; });
     state.npcs.forEach(function (n) { if (n.regionId === id) n.regionId = ''; });
     state.hooks.forEach(function (h) { if (h.regionId === id) h.regionId = ''; });
@@ -1890,9 +1976,10 @@
     var foot = form.querySelector('.modal-foot');
     foot.style.justifyContent = 'space-between';
     foot.insertAdjacentHTML('afterbegin',
-      '<button type="button" class="danger" data-del>Excluir</button><button type="button" data-ed>Editar</button>' +
+      '<button type="button" class="danger" data-del>Excluir</button><button type="button" data-ed>Editar</button><button type="button" data-webview>🕸 Ver na teia</button>' +
       (state.maps.length ? '<button type="button" data-place>' + (m ? 'Reposicionar' : 'Posicionar no mapa') + '</button>' : ''));
     foot.querySelector('[data-ed]').addEventListener('click', function () { closeModal(); regionForm(r, null); });
+    foot.querySelector('[data-webview]').addEventListener('click', function () { closeModal(); viewInWeb('region', r.id); });
     foot.querySelector('[data-del]').addEventListener('click', function () {
       if (!confirm('Excluir a região "' + r.name + '"?' + (npcs.length ? '\n\nOs ' + npcs.length + ' NPC(s) dela não serão apagados: ficarão sem região.' : ''))) return;
       deleteRegion(r.id); closeModal(); commit(); toast('Região excluída.');
@@ -2040,7 +2127,7 @@
   var addMode = false;       // "Adicionar marcador"
   var placingRegionId = null; // região esperando um clique no mapa
   function currentMap() { return findMap(currentMapId) || state.maps[0] || null; }
-  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; deadlineQueue = []; rumorWeekSel = null; panelSessionId = null; nameResults = []; playlistId = null; pickTag = ''; }
+  function resetUI() { mapView = {}; addMode = false; placingRegionId = null; conquestQueue = []; currentMapId = ''; suggestions = []; hookWeekSel = null; hookFilter = ''; deadlineQueue = []; rumorWeekSel = null; panelSessionId = null; nameResults = []; playlistId = null; pickTag = ''; webResetUI(); }
 
   function pickImageFile() {
     return new Promise(function (res) {
@@ -2791,6 +2878,7 @@
     var body =
       (preset && preset.hookId ? '<p class="hint">Fio criado a partir de um gancho. Ajuste o que quiser antes de salvar.</p>' : '') +
       (preset && preset.rumorId ? '<p class="hint">Fio criado a partir de um boato. Ajuste o que quiser antes de salvar.</p>' : '') +
+      (preset && preset.webLinkId ? '<p class="hint">Fio criado a partir de um fio secreto da teia. Ajuste o que quiser antes de salvar.</p>' : '') +
       '<label class="field"><span>Título *</span><input type="text" name="title" maxlength="160" value="' + esc(d.title || '') + '"></label>' +
       '<div class="grid2"><label class="field"><span>Tipo</span><select name="type">' + opts([['', 'Sem tipo']].concat(THREAD_TYPES), d.type || '') + '</select></label>' +
       '<label class="field"><span>Status</span><select name="status">' + opts(THREAD_STATUSES, d.status || 'aberto') + '</select></label></div>' +
@@ -2820,6 +2908,7 @@
         state.threads.push(normalizeThread(data));
         if (data.hookId) { var hk = findHook(data.hookId); if (hk) hk.threadId = state.threads[state.threads.length - 1].id; }
         if (preset && preset.rumorId) { var rmk = findRumor(preset.rumorId); if (rmk) rmk.threadId = state.threads[state.threads.length - 1].id; }
+        if (preset && preset.webLinkId) { var wl = findWebLink(preset.webLinkId); if (wl) wl.threadId = state.threads[state.threads.length - 1].id; }
         toast('Fio criado.');
       } else {
         var timing = data.createdWeek !== t.createdWeek || data.deadline !== t.deadline;
@@ -4218,6 +4307,943 @@
     $('musicCount').textContent = state.music.tracks.length ? '(' + state.music.tracks.length + ')' : '';
   }
 
+  /* ===================== TEIA DE RELAÇÕES ===================== */
+  function normalizeWeb(w) {
+    w = w && typeof w === 'object' ? w : {};
+    var nodes = Array.isArray(w.nodes) ? w.nodes.filter(function (n) { return n && typeof n === 'object'; }).map(function (n) {
+      var name = String(n.name || '').trim();
+      if (!name) throw new Error('Há um nó da teia sem nome.');
+      var x = Number(n.x), y = Number(n.y), has = n.x != null && n.y != null && isFinite(x) && isFinite(y);
+      var image = String(n.image || '').trim();
+      if (image && !/^(https?:|data:image\/)/i.test(image)) image = '';
+      return { id: String(n.id || uid()), type: validKey(WEB_NODE_TYPES, n.type) ? n.type : 'personagem', name: name,
+        description: String(n.description || ''), image: image, notes: String(n.notes || ''),
+        refKind: WEB_REF_TYPE[n.refKind] ? n.refKind : '', refId: WEB_REF_TYPE[n.refKind] ? String(n.refId || '') : '',
+        removed: !!n.removed, x: has ? Math.round(x * 10) / 10 : null, y: has ? Math.round(y * 10) / 10 : null, pinned: has && !!n.pinned };
+    }) : [];
+    // nunca duplicar: um nó por original; ids únicos
+    var seenId = {}, seenRef = {}, remap = {};
+    nodes = nodes.filter(function (n) {
+      if (seenId[n.id]) n.id = uid();
+      seenId[n.id] = true;
+      if (n.refKind) {
+        var key = n.refKind + ':' + n.refId;
+        if (seenRef[key]) { remap[n.id] = seenRef[key]; return false; }
+        seenRef[key] = n.id;
+      }
+      return true;
+    });
+    var links = Array.isArray(w.links) ? w.links.filter(function (l) { return l && typeof l === 'object'; }).map(function (l) {
+      var from = remap[l.from] || String(l.from || ''), to = remap[l.to] || String(l.to || '');
+      return { id: String(l.id || uid()), from: from, to: to, label: String(l.label || '').trim(),
+        type: validKey(WEB_LINK_TYPES, l.type) ? l.type : 'outro', direction: validKey(WEB_DIRECTIONS, l.direction) ? l.direction : 'seta',
+        visibility: l.visibility === 'secreto' ? 'secreto' : 'publico', threadId: String(l.threadId || '') };
+    }).filter(function (l) { return seenId[l.from] && seenId[l.to] && l.from !== l.to; }) : [];
+    var lids = {};
+    links.forEach(function (l) { if (lids[l.id]) l.id = uid(); lids[l.id] = true; });
+    return { nodes: nodes, links: links };
+  }
+  function webOriginal(n, st) {
+    st = st || state;
+    var list = n.refKind === 'npc' ? st.npcs : n.refKind === 'faction' ? st.factions : n.refKind === 'region' ? st.regions : null;
+    if (!list) return null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === n.refId) return list[i];
+    return null;
+  }
+  // nome segue o original; original excluído -> nó manual "(removido)". Devolve true se mudou algo.
+  function syncWebRefs(w, st) {
+    var changed = false;
+    w.nodes.forEach(function (n) {
+      if (!n.refKind) return;
+      var o = webOriginal(n, st);
+      if (o) { if (n.name !== o.name) { n.name = o.name; changed = true; } }
+      else { n.refKind = ''; n.refId = ''; n.removed = true; changed = true; }
+    });
+    return changed;
+  }
+  function webOrphan(refId) {
+    state.web.nodes.forEach(function (n) {
+      if (n.refKind && n.refId === refId) {
+        var o = webOriginal(n);
+        if (o) n.name = o.name;
+        n.refKind = ''; n.refId = ''; n.removed = true;
+      }
+    });
+  }
+  function findWebNode(id) { for (var i = 0; i < state.web.nodes.length; i++) if (state.web.nodes[i].id === id) return state.web.nodes[i]; return null; }
+  function findWebLink(id) { for (var i = 0; i < state.web.links.length; i++) if (state.web.links[i].id === id) return state.web.links[i]; return null; }
+  function webNodeByRef(kind, id) { for (var i = 0; i < state.web.nodes.length; i++) { var n = state.web.nodes[i]; if (n.refKind === kind && n.refId === id) return n; } return null; }
+  function webLabel(n) { return n.name + (n.removed ? ' (removido)' : ''); }
+  function nodeColor(t) { for (var i = 0; i < WEB_NODE_TYPES.length; i++) if (WEB_NODE_TYPES[i][0] === t) return WEB_NODE_TYPES[i][2]; return '#9aa3b2'; }
+  function linkStyle(t) { for (var i = 0; i < WEB_LINK_TYPES.length; i++) if (WEB_LINK_TYPES[i][0] === t) return WEB_LINK_TYPES[i]; return WEB_LINK_TYPES[6]; }
+  function nodeRadius(n) { return n.type === 'faccao' ? 30 : 26; }
+  var WEB_GAP = 30; // espaço para o nome abaixo do nó
+  // caixa ocupada pelo nó + nome (o nome fica abaixo): usada para não sobrepor
+  function nodeBox(n) {
+    var r = nodeRadius(n), lw = Math.min(webLabel(n).length * 7.6 + 12, 240);
+    return { w: Math.max(2 * r + 10, lw), h: 2 * r + 28, oy: 12 };
+  }
+
+  // estado da tela (não vai para o salvamento)
+  var web = { mode: 'livre', players: false, linkMode: false, linkFrom: null, selected: null, selLink: null, center: null, path: null,
+    hideNode: {}, hideLink: {}, s: 1, tx: 0, ty: 0, fitted: false, disp: {}, anim: null, sim: { running: false, alpha: 0, raf: 0 }, temp: null };
+  function webResetUI() {
+    if (web.sim.raf) cancelAnimationFrame(web.sim.raf);
+    if (web.anim && web.anim.raf) cancelAnimationFrame(web.anim.raf);
+    web = { mode: 'livre', players: false, linkMode: false, linkFrom: null, selected: null, selLink: null, center: null, path: null,
+      hideNode: {}, hideLink: {}, s: 1, tx: 0, ty: 0, fitted: false, disp: {}, anim: null, sim: { running: false, alpha: 0, raf: 0 }, temp: null };
+  }
+
+  /* ----- o que aparece (filtros e modo jogadores) ----- */
+  function webVisibleLinks() {
+    var nodesOk = {};
+    state.web.nodes.forEach(function (n) { if (!web.hideNode[n.type]) nodesOk[n.id] = true; });
+    return state.web.links.filter(function (l) {
+      if (web.hideLink[l.type]) return false;
+      if (web.players && l.visibility === 'secreto') return false;
+      return nodesOk[l.from] && nodesOk[l.to];
+    });
+  }
+  function webVisibleNodes() {
+    var list = state.web.nodes.filter(function (n) { return !web.hideNode[n.type]; });
+    if (!web.players) return list;
+    // jogadores: some quem só tem fios secretos (nó sem fio nenhum continua)
+    var pub = {}, any = {};
+    state.web.links.forEach(function (l) { any[l.from] = any[l.to] = true; if (l.visibility !== 'secreto') pub[l.from] = pub[l.to] = true; });
+    return list.filter(function (n) { return !any[n.id] || pub[n.id]; });
+  }
+  function webVisible() {
+    var nodes = webVisibleNodes(), ok = {};
+    nodes.forEach(function (n) { ok[n.id] = true; });
+    var links = webVisibleLinks().filter(function (l) { return ok[l.from] && ok[l.to]; });
+    return { nodes: nodes, links: links, ok: ok };
+  }
+  function webAdj(links) {
+    var adj = {};
+    links.forEach(function (l) { (adj[l.from] = adj[l.from] || []).push(l.to); (adj[l.to] = adj[l.to] || []).push(l.from); });
+    return adj;
+  }
+
+  /* ----- teia livre: simulação de forças ----- */
+  function webPlaceNew(n) {
+    if (n.x != null) return;
+    var nb = null;
+    state.web.links.forEach(function (l) {
+      var o = l.from === n.id ? findWebNode(l.to) : l.to === n.id ? findWebNode(l.from) : null;
+      if (o && o.x != null && !nb) nb = o;
+    });
+    var a = Math.random() * Math.PI * 2, d = nb ? 110 + Math.random() * 40 : 60 + Math.random() * 220;
+    n.x = (nb ? nb.x : 0) + Math.cos(a) * d;
+    n.y = (nb ? nb.y : 0) + Math.sin(a) * d;
+  }
+  function webSimStep(alpha) {
+    var ns = state.web.nodes, n = ns.length, i, j, disp = {};
+    ns.forEach(function (a) { webPlaceNew(a); disp[a.id] = { x: 0, y: 0 }; });
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+      var a = ns[i], b = ns[j], dx = a.x - b.x, dy = a.y - b.y, d2 = Math.max(dx * dx + dy * dy, 25), d = Math.sqrt(d2);
+      var f = 14000 / d2;
+      disp[a.id].x += dx / d * f; disp[a.id].y += dy / d * f;
+      disp[b.id].x -= dx / d * f; disp[b.id].y -= dy / d * f;
+    }
+    state.web.links.forEach(function (l) {
+      var a = findWebNode(l.from), b = findWebNode(l.to);
+      if (!a || !b) return;
+      var dx = b.x - a.x, dy = b.y - a.y, d = Math.max(Math.sqrt(dx * dx + dy * dy), 1), f = (d - 170) * 0.06;
+      disp[a.id].x += dx / d * f; disp[a.id].y += dy / d * f;
+      disp[b.id].x -= dx / d * f; disp[b.id].y -= dy / d * f;
+    });
+    ns.forEach(function (a) {
+      if (a.pinned) return;
+      var dx = disp[a.id].x - a.x * 0.01, dy = disp[a.id].y - a.y * 0.01, m = Math.sqrt(dx * dx + dy * dy), lim = 40 * alpha + 1;
+      if (m > lim) { dx = dx / m * lim; dy = dy / m * lim; }
+      a.x += dx * alpha; a.y += dy * alpha;
+    });
+    webCollide(2);
+  }
+  // empurra nós sobrepostos até não haver sobreposição (nós fixados não se mexem)
+  function webCollide(passes) {
+    var ns = state.web.nodes.filter(function (n) { return n.x != null; }), boxes = ns.map(nodeBox);
+    for (var p = 0; p < passes; p++) {
+      var moved = false;
+      for (var i = 0; i < ns.length; i++) for (var j = i + 1; j < ns.length; j++) {
+        var a = ns[i], b = ns[j], ba = boxes[i], bb = boxes[j];
+        var dx = b.x - a.x, dy = (b.y + bb.oy) - (a.y + ba.oy);
+        var ox = (ba.w + bb.w) / 2 + 10 - Math.abs(dx), oy = (ba.h + bb.h) / 2 + 8 - Math.abs(dy);
+        if (ox <= 0 || oy <= 0) continue;
+        if (a.pinned && b.pinned) continue;
+        // empurra pelo eixo de menor sobreposição
+        var px = 0, py = 0;
+        if (ox < oy) px = (dx === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(dx)) * (ox + 0.5);
+        else py = (dy === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(dy)) * (oy + 0.5);
+        if (a.pinned) { b.x += px; b.y += py; }
+        else if (b.pinned) { a.x -= px; a.y -= py; }
+        else { a.x -= px / 2; a.y -= py / 2; b.x += px / 2; b.y += py / 2; }
+        moved = true;
+      }
+      if (!moved) return true;
+    }
+    return false;
+  }
+  function webSimEnd() {
+    web.sim.running = false;
+    if (web.sim.raf) cancelAnimationFrame(web.sim.raf);
+    web.sim.raf = 0;
+    webCollide(600);
+    state.web.nodes.forEach(function (n) { if (n.x != null) { n.x = Math.round(n.x * 10) / 10; n.y = Math.round(n.y * 10) / 10; } });
+    save();
+    if (!web.camTouched && web.mode === 'livre') webFit();
+    webDraw();
+  }
+  function webStartSim(strength) {
+    web.sim.alpha = Math.max(web.sim.alpha, strength || 1);
+    if (web.sim.running) return;
+    web.sim.running = true;
+    (function loop() {
+      for (var k = 0; k < 3 && web.sim.running; k++) { webSimStep(web.sim.alpha); web.sim.alpha *= 0.975; }
+      if (web.sim.alpha < 0.03) { webSimEnd(); return; }
+      if (web.mode === 'livre') webDraw();
+      web.sim.raf = requestAnimationFrame(loop);
+    })();
+  }
+  function webRelayout() {
+    if (!state.web.nodes.length) { toast('A teia está vazia.'); return; }
+    state.web.nodes.forEach(function (n) { if (!n.pinned) { n.x = null; n.y = null; } });
+    if (web.mode !== 'livre') { web.mode = 'livre'; renderWebTab(); }
+    web.fitted = false;
+    webStartSim(1);
+    toast('Reorganizando os nós que não foram fixados.');
+  }
+
+  /* ----- modo teia: anéis ao redor do nó central ----- */
+  var RING_STEP = 150;
+  function webRingLayout(centerId) {
+    var vis = webVisible(), adj = webAdj(vis.links), depth = {}, rings = [[centerId]], pos = {}, radii = [0];
+    depth[centerId] = 0;
+    var queue = [centerId];
+    while (queue.length) {
+      var cur = queue.shift();
+      (adj[cur] || []).forEach(function (nb) { if (depth[nb] == null) { depth[nb] = depth[cur] + 1; (rings[depth[nb]] = rings[depth[nb]] || []).push(nb); queue.push(nb); } });
+    }
+    var loose = vis.nodes.filter(function (n) { return depth[n.id] == null; }).map(function (n) { return n.id; });
+    if (loose.length) rings.push(loose);
+    pos[centerId] = { x: 0, y: 0, a: 0 };
+    var placed = [{ id: centerId, x: 0, y: 0, box: nodeBox(findWebNode(centerId)) }];
+    function hits(cands) {
+      for (var i = 0; i < cands.length; i++) for (var j = 0; j < placed.length + i; j++) {
+        var A = cands[i], B = j < placed.length ? placed[j] : cands[j - placed.length];
+        if (A === B) continue;
+        if (Math.abs(A.x - B.x) < (A.box.w + B.box.w) / 2 + 10 && Math.abs(A.y - B.y) < (A.box.h + B.box.h) / 2 + 8) return true;
+      }
+      return false;
+    }
+    for (var d = 1; d < rings.length; d++) {
+      var ring = rings[d], isLoose = loose.length && d === rings.length - 1;
+      var widths = ring.map(function (id) { return nodeBox(findWebNode(id)).w + 22; }), total = widths.reduce(function (x, y) { return x + y; }, 0);
+      // ângulo desejado: média dos vizinhos do anel anterior (menos cruzamentos)
+      var want = ring.map(function (id) {
+        var sx = 0, sy = 0, c = 0;
+        (adj[id] || []).forEach(function (nb) { if (depth[nb] === d - 1 && pos[nb]) { sx += Math.cos(pos[nb].a); sy += Math.sin(pos[nb].a); c++; } });
+        var node = findWebNode(id);
+        return { id: id, a: c && !isLoose ? Math.atan2(sy, sx) : 0, name: node ? node.name : '' };
+      });
+      want.sort(function (x, y) { return (x.a - y.a) || x.name.localeCompare(y.name, 'pt-BR'); });
+      // cada nó ocupa um arco proporcional à largura do nome
+      var wOf = {};
+      ring.forEach(function (id, i) { wOf[id] = widths[i]; });
+      var base = d === 1 ? -Math.PI / 2 : want[0].a, acc = 0, angles = {};
+      want.forEach(function (w) {
+        var share = wOf[w.id] / total * 2 * Math.PI;
+        angles[w.id] = base + acc + share / 2 - (wOf[want[0].id] / total * Math.PI);
+        acc += share;
+      });
+      // raio mínimo; cresce até nenhuma caixa (nó + nome) encostar em outra
+      var r = Math.max(radii[d - 1] + RING_STEP * (d === 1 ? 1 : 0.85), total / (2 * Math.PI)), cands;
+      for (var tries = 0; tries < 300; tries++) {
+        cands = want.map(function (w) { var nd = findWebNode(w.id); return { id: w.id, x: Math.cos(angles[w.id]) * r, y: Math.sin(angles[w.id]) * r, box: nodeBox(nd) }; });
+        if (!hits(cands)) break;
+        r += 12;
+      }
+      radii.push(r);
+      cands.forEach(function (c) { pos[c.id] = { x: c.x, y: c.y, a: angles[c.id] }; placed.push(c); });
+    }
+    return { pos: pos, radii: radii, looseRing: loose.length ? rings.length - 1 : -1, looseCount: loose.length };
+  }
+  function webSetCenter(id, instant) {
+    if (!findWebNode(id)) return;
+    web.center = id;
+    web.selected = id;
+    web.selLink = null;
+    var lay = webRingLayout(id), from = {}, target = {};
+    Object.keys(lay.pos).forEach(function (k) {
+      var cur = web.disp[k] || (findWebNode(k).x != null ? { x: findWebNode(k).x, y: findWebNode(k).y } : { x: 0, y: 0 });
+      from[k] = { x: cur.x, y: cur.y };
+      target[k] = { x: lay.pos[k].x, y: lay.pos[k].y };
+    });
+    web.rings = lay;
+    if (web.anim && web.anim.raf) cancelAnimationFrame(web.anim.raf);
+    if (instant) { web.disp = target; web.anim = null; webFitRings(); webDraw(); return; }
+    var t0 = performance.now(), dur = 650;
+    web.anim = { from: from, to: target, raf: 0 };
+    webFitRings();
+    (function frame(now) {
+      var t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      var d = {};
+      Object.keys(target).forEach(function (k) { d[k] = { x: from[k].x + (target[k].x - from[k].x) * e, y: from[k].y + (target[k].y - from[k].y) * e }; });
+      web.disp = d;
+      webDraw();
+      if (t < 1 && web.anim) web.anim.raf = requestAnimationFrame(frame);
+      else { web.disp = target; web.anim = null; webDraw(); }
+    })(t0);
+  }
+  function webToggleMode() {
+    if (web.mode === 'livre') {
+      var vis = webVisible();
+      if (!vis.nodes.length) { toast('A teia está vazia.'); return; }
+      var c = web.selected && vis.ok[web.selected] ? web.selected : null;
+      if (!c) {
+        var adj = webAdj(vis.links);
+        c = vis.nodes.slice().sort(function (a, b) { return (adj[b.id] || []).length - (adj[a.id] || []).length; })[0].id;
+      }
+      web.mode = 'teia';
+      web.disp = {};
+      webFinishSimIfRunning();
+      webSetCenter(c);
+      toast('Modo teia: toque em um nó para trazê-lo ao centro.');
+    } else {
+      web.mode = 'livre';
+      if (web.anim && web.anim.raf) cancelAnimationFrame(web.anim.raf);
+      web.anim = null; web.disp = {};
+      webFit();
+    }
+    renderWebTab();
+  }
+  function webFinishSimIfRunning() { if (web.sim.running) { while (web.sim.alpha >= 0.03) { webSimStep(web.sim.alpha); web.sim.alpha *= 0.975; } webSimEnd(); } }
+  function webFinish() {
+    webFinishSimIfRunning();
+    if (web.anim) { if (web.anim.raf) cancelAnimationFrame(web.anim.raf); web.disp = web.anim.to; web.anim = null; }
+    webDraw();
+  }
+  function webAfterFilter() {
+    if (web.mode === 'teia') {
+      var vis = webVisible();
+      if (!vis.ok[web.center]) web.center = vis.nodes.length ? vis.nodes[0].id : null;
+      if (web.center) webSetCenter(web.center, true); else web.disp = {};
+    }
+    if (web.path && !webFindPath(web.path.nodes[0], web.path.nodes[web.path.nodes.length - 1])) web.path = null;
+    renderWebTab();
+  }
+
+  /* ----- posições exibidas, câmera ----- */
+  function webPos(id) {
+    if (web.mode === 'teia') return web.disp[id] || null;
+    var n = findWebNode(id);
+    return n && n.x != null ? { x: n.x, y: n.y } : null;
+  }
+  function webBBox(ids) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    ids.forEach(function (id) {
+      var p = webPos(id), n = findWebNode(id);
+      if (!p || !n) return;
+      var r = nodeRadius(n) + 10;
+      x0 = Math.min(x0, p.x - r - 50); x1 = Math.max(x1, p.x + r + 50); y0 = Math.min(y0, p.y - r); y1 = Math.max(y1, p.y + r + WEB_GAP);
+    });
+    return isFinite(x0) ? { x0: x0, y0: y0, x1: x1, y1: y1 } : null;
+  }
+  function webFitBox(b) {
+    var vp = $('webViewport'), W = vp.clientWidth, H = vp.clientHeight;
+    if (!W || !H || !b) return false;
+    var s = Math.min(W / (b.x1 - b.x0 + 40), H / (b.y1 - b.y0 + 40), 1.6);
+    web.s = s; web.tx = W / 2 - (b.x0 + b.x1) / 2 * s; web.ty = H / 2 - (b.y0 + b.y1) / 2 * s;
+    web.fitted = true; web.camTouched = false;
+    return true;
+  }
+  function webFit() { webFitBox(webBBox(webVisible().nodes.map(function (n) { return n.id; }))); }
+  function webFitRings() {
+    // enquadra os anéis ligados ao centro; o anel externo (nós sem ligação) fica para quem afastar o zoom
+    var lay = web.rings, last = lay && lay.radii.length ? lay.radii.length - 1 : 0;
+    if (lay && lay.looseRing > 1) last = lay.looseRing - 1;
+    last = Math.min(last, 2); // foco no centro e nos dois primeiros anéis; ⤢ mostra tudo
+    var R = lay && lay.radii.length ? Math.max(lay.radii[last], 150) + 90 : 200;
+    webFitBox({ x0: -R, y0: -R, x1: R, y1: R + WEB_GAP });
+  }
+  function webCenterOn(id) {
+    var vp = $('webViewport'), p = webPos(id);
+    if (!p || !vp.clientWidth) return;
+    web.tx = vp.clientWidth / 2 - p.x * web.s; web.ty = vp.clientHeight / 2 - p.y * web.s;
+  }
+  function webZoomAt(k, px, py) {
+    web.camTouched = true;
+    var ns = clamp(web.s * k, 0.15, 4);
+    web.tx = px - (px - web.tx) * (ns / web.s); web.ty = py - (py - web.ty) * (ns / web.s); web.s = ns;
+    webApplyCam();
+  }
+  function webZoomButton(k) { var vp = $('webViewport'); webZoomAt(k, vp.clientWidth / 2, vp.clientHeight / 2); }
+  function webApplyCam() { var g = document.getElementById('webScene'); if (g) g.setAttribute('transform', 'translate(' + web.tx.toFixed(1) + ' ' + web.ty.toFixed(1) + ') scale(' + web.s.toFixed(4) + ')'); }
+  function webOnShow() {
+    if (!web.fitted) { if (web.mode === 'teia') webFitRings(); else webFit(); }
+    webDraw();
+  }
+
+  /* ----- desenho (SVG) ----- */
+  function shapePath(type, r) {
+    var i, pts = [];
+    if (type === 'faccao') { for (i = 0; i < 6; i++) { var a = Math.PI / 6 + i * Math.PI / 3; pts.push((Math.cos(a) * r).toFixed(1) + ',' + (Math.sin(a) * r).toFixed(1)); } return '<polygon points="' + pts.join(' ') + '"'; }
+    if (type === 'regiao') return '<rect x="' + (-r * 0.9) + '" y="' + (-r * 0.9) + '" width="' + (r * 1.8) + '" height="' + (r * 1.8) + '" rx="8"';
+    if (type === 'objeto') return '<polygon points="0,' + (-r) + ' ' + r + ',0 0,' + r + ' ' + (-r) + ',0"';
+    if (type === 'misterio') { for (i = 0; i < 10; i++) { var b = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.5 : r * 1.05; pts.push((Math.cos(b) * rr).toFixed(1) + ',' + (Math.sin(b) * rr).toFixed(1)); } return '<polygon points="' + pts.join(' ') + '"'; }
+    return '<circle r="' + r + '"';
+  }
+  function linkGeometry(l, pf, pt, idx, count, rf, rt) {
+    var dx = pt.x - pf.x, dy = pt.y - pf.y, d = Math.max(Math.sqrt(dx * dx + dy * dy), 1), ux = dx / d, uy = dy / d;
+    var off = (idx - (count - 1) / 2) * 34;
+    var mx = (pf.x + pt.x) / 2 - uy * off, my = (pf.y + pt.y) / 2 + ux * off;
+    function trim(p, q, r) { var ex = q.x - p.x, ey = q.y - p.y, e = Math.max(Math.sqrt(ex * ex + ey * ey), 1); return { x: p.x + ex / e * r, y: p.y + ey / e * r }; }
+    var a = trim(pf, { x: mx, y: my }, rf + 5), b = trim(pt, { x: mx, y: my }, rt + 7);
+    return { d: 'M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + ' Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1),
+      lx: 0.25 * a.x + 0.5 * mx + 0.25 * b.x, ly: 0.25 * a.y + 0.5 * my + 0.25 * b.y };
+  }
+  // monta a cena. opts: { players, master (mostrar seleção/caminho), images }
+  function webSceneMarkup(opts) {
+    var vis = webVisible(), focus = null, focusLinks = null;
+    var players = opts.players;
+    if (opts.master !== false) {
+      if (web.path) { focus = {}; focusLinks = {}; web.path.nodes.forEach(function (id) { focus[id] = true; }); web.path.links.forEach(function (id) { focusLinks[id] = true; }); }
+      else if (web.selected && vis.ok[web.selected]) {
+        focus = {}; focusLinks = {}; focus[web.selected] = true;
+        vis.links.forEach(function (l) { if (l.from === web.selected || l.to === web.selected) { focusLinks[l.id] = true; focus[l.from] = focus[l.to] = true; } });
+      } else if (web.selLink) { var sl = findWebLink(web.selLink); if (sl && vis.ok[sl.from] && vis.ok[sl.to]) { focus = {}; focusLinks = {}; focus[sl.from] = focus[sl.to] = true; focusLinks[sl.id] = true; } }
+    }
+    var out = [];
+    // anéis de fundo (modo teia)
+    if (web.mode === 'teia' && web.rings && web.center) {
+      var radii = web.rings.radii, R = radii[radii.length - 1] || 0;
+      for (var k = 0; k < 16 && R; k++) { var a = k * Math.PI / 8; out.push('<line x1="0" y1="0" x2="' + (Math.cos(a) * (R + 40)).toFixed(1) + '" y2="' + (Math.sin(a) * (R + 40)).toFixed(1) + '" stroke="#262b35" stroke-width="1"/>'); }
+      radii.forEach(function (r, i) { if (i) out.push('<circle r="' + r.toFixed(1) + '" fill="none" stroke="' + (i === web.rings.looseRing ? '#3a2f48' : '#2a303b') + '" stroke-width="1.2"' + (i === web.rings.looseRing ? ' stroke-dasharray="4 6"' : '') + '/>'); });
+    }
+    // fios
+    var pairs = {};
+    vis.links.forEach(function (l) { var key = [l.from, l.to].sort().join('|'); (pairs[key] = pairs[key] || []).push(l); });
+    var labels = [];
+    vis.links.forEach(function (l) {
+      var pf = webPos(l.from), pt = webPos(l.to), nf = findWebNode(l.from), nt = findWebNode(l.to);
+      if (!pf || !pt) return;
+      var group = pairs[[l.from, l.to].sort().join('|')], idx = group.indexOf(l);
+      // curva no mesmo sentido para o par, independente da direção do fio
+      var flip = l.from > l.to;
+      var g = flip ? linkGeometry(l, pt, pf, idx, group.length, nodeRadius(nt), nodeRadius(nf)) : linkGeometry(l, pf, pt, idx, group.length, nodeRadius(nf), nodeRadius(nt));
+      var st = linkStyle(l.type), dim = focusLinks && !focusLinks[l.id], hi = focusLinks && focusLinks[l.id];
+      var startM = flip ? (l.direction === 'seta' ? 'start' : l.direction === 'mutua' ? 'both' : '') : (l.direction === 'seta' ? 'end' : l.direction === 'mutua' ? 'both' : '');
+      var markers = (startM === 'end' || startM === 'both' ? ' marker-end="url(#wa-' + l.type + ')"' : '') + (startM === 'start' || startM === 'both' ? ' marker-start="url(#wa-' + l.type + ')"' : '');
+      out.push('<g class="wlink" data-link="' + l.id + '" opacity="' + (dim ? 0.12 : 1) + '">' +
+        '<path d="' + g.d + '" fill="none" stroke="transparent" stroke-width="14"/>' +
+        '<path d="' + g.d + '" fill="none" stroke="' + st[2] + '" stroke-width="' + (hi ? 3.6 : 2.2) + '"' + (st[3] ? ' stroke-dasharray="' + st[3] + '"' : '') + ' stroke-linecap="round"' + markers + '/></g>');
+      if (l.label) labels.push('<text x="' + g.lx.toFixed(1) + '" y="' + (g.ly - 4).toFixed(1) + '" text-anchor="middle" font-size="11" fill="' + st[2] + '" opacity="' + (dim ? 0.15 : 1) + '" stroke="#0f1115" stroke-width="3" paint-order="stroke" pointer-events="none">' +
+        esc(l.label) + (!players && l.visibility === 'secreto' ? ' 🔒' : '') + '</text>');
+    });
+    out = out.concat(labels);
+    // fio temporário ao arrastar no modo ligar
+    if (web.temp && opts.master !== false) { var tp = webPos(web.temp.from); if (tp) out.push('<line x1="' + tp.x.toFixed(1) + '" y1="' + tp.y.toFixed(1) + '" x2="' + web.temp.x.toFixed(1) + '" y2="' + web.temp.y.toFixed(1) + '" stroke="#d9ad52" stroke-width="2" stroke-dasharray="6 4" pointer-events="none"/>'); }
+    // nós
+    vis.nodes.forEach(function (n) {
+      var p = webPos(n.id);
+      if (!p) return;
+      var r = nodeRadius(n), col = nodeColor(n.type), dim = focus && !focus[n.id];
+      var sel = opts.master !== false && (web.selected === n.id || web.linkFrom === n.id);
+      var img = n.image && (opts.images !== 'data' || /^data:/i.test(n.image));
+      out.push('<g class="wnode" data-node="' + n.id + '" transform="translate(' + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ')" opacity="' + (dim ? 0.18 : 1) + '">' +
+        (sel ? shapePath(n.type, r + 7) + ' fill="none" stroke="#d9ad52" stroke-width="2.5" stroke-dasharray="5 4"/>' : '') +
+        shapePath(n.type, r) + ' fill="#1b1f27" stroke="' + col + '" stroke-width="3"/>' +
+        (img ? '<clipPath id="wc-' + n.id + '"><circle r="' + (r - 6) + '"/></clipPath><image href="' + esc(n.image) + '" x="' + (-(r - 6)) + '" y="' + (-(r - 6)) + '" width="' + (2 * (r - 6)) + '" height="' + (2 * (r - 6)) + '" preserveAspectRatio="xMidYMid slice" clip-path="url(#wc-' + n.id + ')"/>' :
+          '<text y="5" text-anchor="middle" font-size="15" font-weight="700" fill="' + col + '" pointer-events="none">' + esc(n.name.charAt(0).toUpperCase()) + '</text>') +
+        '<text y="' + (r + 16) + '" text-anchor="middle" font-size="13" font-weight="600" fill="#e7e9ee" stroke="#0f1115" stroke-width="3.5" paint-order="stroke" pointer-events="none">' + esc(webLabel(n)) + '</text></g>');
+    });
+    return out.join('');
+  }
+  function webDefs() {
+    return '<defs>' + WEB_LINK_TYPES.map(function (t) {
+      return '<marker id="wa-' + t[0] + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="' + t[2] + '"/></marker>';
+    }).join('') + '</defs>';
+  }
+  function webDraw() {
+    var svg = $('webSvg');
+    if (!svg) return;
+    svg.innerHTML = webDefs() + '<g id="webScene">' + webSceneMarkup({ players: web.players }) + '</g>';
+    webApplyCam();
+    var hint = $('webHint');
+    hint.textContent = web.linkMode ? (web.linkFrom ? 'Agora toque no nó de destino (ou arraste até ele).' : 'Modo ligar: arraste de um nó a outro, ou toque em dois nós.') :
+      (!state.web.nodes.length ? '' : '');
+  }
+
+  /* ----- interação: arrastar, ligar, zoom ----- */
+  function webWorld(e) { var r = $('webViewport').getBoundingClientRect(); return { x: (e.clientX - r.left - web.tx) / web.s, y: (e.clientY - r.top - web.ty) / web.s }; }
+  function bindWebViewport(vp) {
+    var pts = {}, drag = null, pinch = null;
+    function pinchInfo() { var a = Object.keys(pts).map(function (k) { return pts[k]; }); return { d: Math.max(1, Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y)), cx: (a[0].x + a[1].x) / 2, cy: (a[0].y + a[1].y) / 2 }; }
+    vp.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('.web-zoom') || e.button > 0) return;
+      try { vp.setPointerCapture(e.pointerId); } catch (err) { /* sem captura */ }
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (Object.keys(pts).length === 2) { drag = null; web.temp = null; pinch = pinchInfo(); return; }
+      if (Object.keys(pts).length > 2) return;
+      var ne = e.target.closest('[data-node]'), le = e.target.closest('[data-link]');
+      var kind = 'pan';
+      if (ne && web.linkMode && !web.players) kind = 'link';
+      else if (ne && web.mode === 'livre' && !web.players) kind = 'node';
+      drag = { id: e.pointerId, kind: kind, node: ne ? ne.dataset.node : null, link: le ? le.dataset.link : null, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
+      e.preventDefault();
+    });
+    vp.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (pinch && Object.keys(pts).length >= 2) {
+        var p = pinchInfo(), r = vp.getBoundingClientRect();
+        webZoomAt(p.d / pinch.d, p.cx - r.left, p.cy - r.top);
+        web.tx += p.cx - pinch.cx; web.ty += p.cy - pinch.cy; webApplyCam();
+        pinch = p; return;
+      }
+      if (!drag || drag.id !== e.pointerId) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) drag.moved = true;
+      if (!drag.moved) return;
+      if (drag.kind === 'node') {
+        var n = findWebNode(drag.node), w = webWorld(e);
+        n.x = w.x; n.y = w.y; n.pinned = true;
+        webDraw();
+      } else if (drag.kind === 'link') {
+        var w2 = webWorld(e);
+        web.temp = { from: drag.node, x: w2.x, y: w2.y };
+        webDraw();
+      } else {
+        web.tx += e.clientX - drag.lx; web.ty += e.clientY - drag.ly; web.camTouched = true; webApplyCam();
+      }
+      drag.lx = e.clientX; drag.ly = e.clientY;
+    });
+    function end(e) {
+      if (!pts[e.pointerId]) return;
+      delete pts[e.pointerId];
+      if (pinch) { if (Object.keys(pts).length < 2) pinch = null; drag = null; return; }
+      if (!drag || drag.id !== e.pointerId) return;
+      var d = drag; drag = null;
+      if (e.type === 'pointercancel') { web.temp = null; webDraw(); return; }
+      if (d.kind === 'node' && d.moved) {
+        webCollide(300); save();
+        webStartSim(0.35); // os outros se acomodam ao redor
+        renderWebSide();
+        return;
+      }
+      if (d.kind === 'link') {
+        web.temp = null;
+        if (d.moved) {
+          var hit = document.elementFromPoint(e.clientX, e.clientY), tgt = hit && hit.closest ? hit.closest('[data-node]') : null;
+          if (tgt && tgt.dataset.node !== d.node) { web.linkFrom = null; webDraw(); webLinkForm(null, d.node, tgt.dataset.node); }
+          else webDraw();
+          return;
+        }
+        webNodeClick(d.node); return;
+      }
+      if (!d.moved) {
+        if (d.node) webNodeClick(d.node);
+        else if (d.link) { web.selLink = d.link; web.selected = null; web.path = null; renderWebSide(); webDraw(); }
+        else if (!web.linkMode) { web.selected = null; web.selLink = null; renderWebSide(); webDraw(); }
+      }
+    }
+    vp.addEventListener('pointerup', end);
+    vp.addEventListener('pointercancel', end);
+    vp.addEventListener('wheel', function (e) { e.preventDefault(); var r = vp.getBoundingClientRect(); webZoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  }
+  function webNodeClick(id) {
+    if (web.linkMode && !web.players) {
+      if (!web.linkFrom) { web.linkFrom = id; webDraw(); toast('Origem escolhida. Agora toque no nó de destino.'); }
+      else if (web.linkFrom !== id) { var f = web.linkFrom; web.linkFrom = null; webDraw(); webLinkForm(null, f, id); }
+      else { web.linkFrom = null; webDraw(); }
+      return;
+    }
+    webSelectNode(id, false);
+  }
+  function webSelectNode(id, centerView) {
+    if (!findWebNode(id)) return;
+    web.path = null; $('pathText').innerHTML = '';
+    web.selLink = null;
+    if (web.mode === 'teia') webSetCenter(id);
+    else { web.selected = id; if (centerView) webCenterOn(id); webDraw(); }
+    renderWebSide();
+  }
+  function webSearch(q) {
+    q = String(q || '').trim().toLocaleLowerCase('pt-BR');
+    if (!q) return;
+    var vis = webVisible().nodes;
+    var n = vis.filter(function (x) { return webLabel(x).toLocaleLowerCase('pt-BR') === q; })[0] || vis.filter(function (x) { return x.name.toLocaleLowerCase('pt-BR').indexOf(q) >= 0; })[0];
+    if (!n) { toast('Nenhum nó visível com "' + q + '".'); return; }
+    webSelectNode(n.id, true);
+    $('webSearch').value = '';
+  }
+
+  /* ----- caminho mais curto ----- */
+  function webFindPath(a, b) {
+    var vis = webVisible();
+    if (!vis.ok[a] || !vis.ok[b]) return null;
+    if (a === b) return { nodes: [a], links: [] };
+    var prev = {}, seen = {}, q = [a];
+    seen[a] = true;
+    while (q.length) {
+      var cur = q.shift();
+      if (cur === b) break;
+      vis.links.forEach(function (l) {
+        var nb = l.from === cur ? l.to : l.to === cur ? l.from : null;
+        if (nb && !seen[nb]) { seen[nb] = true; prev[nb] = { node: cur, link: l.id }; q.push(nb); }
+      });
+    }
+    if (!seen[b]) return null;
+    var nodes = [b], links = [], c = b;
+    while (c !== a) { links.unshift(prev[c].link); c = prev[c].node; nodes.unshift(c); }
+    return { nodes: nodes, links: links };
+  }
+  function webShowPath() {
+    var a = $('pathFrom').value, b = $('pathTo').value;
+    if (!a || !b || a === b) { toast('Escolha dois nós diferentes.'); return; }
+    var p = webFindPath(a, b);
+    if (!p) { web.path = null; $('pathText').innerHTML = '<p class="hint">Não há caminho entre eles com os fios visíveis.</p>'; webDraw(); return; }
+    web.path = p; web.selected = null; web.selLink = null;
+    var parts = [webLabel(findWebNode(p.nodes[0]))];
+    p.links.forEach(function (lid, i) {
+      var l = findWebLink(lid), from = p.nodes[i], fwd = l.from === from;
+      var arrow = l.direction === 'mutua' ? '↔' : l.direction === 'sem' ? '—' : fwd ? '→' : '←';
+      parts.push(' ' + arrow + ' ' + (l.label || linkStyle(l.type)[1].toLowerCase()) + ' ' + arrow + ' ' + webLabel(findWebNode(p.nodes[i + 1])));
+    });
+    $('pathText').innerHTML = '<div class="path-text"><b>' + p.links.length + ' passo(s):</b> ' + esc(parts.join('')) + '</div>';
+    if (web.mode === 'livre') { webFitBox(webBBox(p.nodes)); }
+    webDraw(); renderWebSide();
+  }
+
+  /* ----- importar, nós, fios ----- */
+  function webImportOne(kind, o) {
+    var ex = webNodeByRef(kind, o.id);
+    if (ex) return ex;
+    var desc = kind === 'npc' ? (o.role || '') : kind === 'region' ? (o.description || '') : '';
+    var n = { id: uid(), type: WEB_REF_TYPE[kind], name: o.name, description: desc, image: '', notes: '', refKind: kind, refId: o.id, removed: false, x: null, y: null, pinned: false };
+    state.web.nodes.push(n);
+    return n;
+  }
+  function webImport() {
+    var before = state.web.nodes.length;
+    state.factions.forEach(function (f) { webImportOne('faction', f); });
+    state.regions.forEach(function (r) { webImportOne('region', r); });
+    state.npcs.forEach(function (n) { webImportOne('npc', n); });
+    var added = state.web.nodes.length - before;
+    if (!added) { toast(state.factions.length + state.regions.length + state.npcs.length ? 'Tudo já está na teia: nada foi duplicado.' : 'Não há NPCs, facções ou regiões para importar.'); return; }
+    web.fitted = false;
+    commit();
+    webStartSim(1);
+    toast(added + ' nó(s) importado(s). Use "💡 Sugerir fios" para ligar o que já se relaciona no Mundo Vivo.');
+  }
+  function viewInWeb(kind, id) {
+    var o = kind === 'npc' ? findNpc(id) : kind === 'faction' ? findFaction(id) : findRegion(id);
+    if (!o) return;
+    var n = webNodeByRef(kind, id), created = false;
+    if (!n) { n = webImportOne(kind, o); webPlaceNew(n); webCollide(200); created = true; save(); }
+    setTab('web');
+    renderWebTab();
+    if (web.hideNode[n.type]) { web.hideNode[n.type] = false; renderWebTab(); }
+    webSelectNode(n.id, true);
+    toast(created ? webLabel(n) + ' entrou na teia.' : 'Na teia: ' + webLabel(n) + '.');
+  }
+  function webSuggestions() {
+    var out = [];
+    function has(a, b) { return state.web.links.some(function (l) { return (l.from === a && l.to === b) || (l.from === b && l.to === a); }); }
+    function add(a, b, label, type) { if (a && b && a !== b && !has(a.id, b.id) && !out.some(function (s) { return s.from === a.id && s.to === b.id; })) out.push({ from: a.id, to: b.id, label: label, type: type }); }
+    state.npcs.forEach(function (npc) {
+      var nn = webNodeByRef('npc', npc.id);
+      if (!nn) return;
+      if (npc.factionId) add(nn, webNodeByRef('faction', npc.factionId), 'membro de', 'alianca');
+      if (npc.regionId) add(nn, webNodeByRef('region', npc.regionId), 'atua em', 'outro');
+    });
+    state.regions.forEach(function (r) { if (r.factionId) add(webNodeByRef('faction', r.factionId), webNodeByRef('region', r.id), 'controla', 'outro'); });
+    return out;
+  }
+  function webSuggest() {
+    var list = webSuggestions();
+    if (!list.length) { toast(state.web.nodes.some(function (n) { return n.refKind; }) ? 'Nenhuma ligação nova para sugerir.' : 'Importe do Mundo Vivo primeiro.'); return; }
+    var body = '<p style="margin:0">Ligações que já existem no Mundo Vivo. Marque as que devem virar fios (nenhuma é criada sem confirmação).</p>' +
+      '<div class="conquest-list">' + list.map(function (sg, i) {
+        return '<label class="check"><input type="checkbox" name="sg' + i + '" checked> <span>' + esc(webLabel(findWebNode(sg.from))) + ' <b>' + esc(sg.label) + '</b> ' + esc(webLabel(findWebNode(sg.to))) +
+          ' <span class="hint">(' + esc(linkStyle(sg.type)[1].toLowerCase()) + ', público)</span></span></label>';
+      }).join('') + '</div>';
+    openModal('Sugerir fios', body, function (form) {
+      var n = 0;
+      list.forEach(function (sg, i) {
+        if (!form.elements['sg' + i].checked) return;
+        if (state.web.links.some(function (l) { return (l.from === sg.from && l.to === sg.to) || (l.from === sg.to && l.to === sg.from); })) return;
+        state.web.links.push({ id: uid(), from: sg.from, to: sg.to, label: sg.label, type: sg.type, direction: 'seta', visibility: 'publico', threadId: '' });
+        n++;
+      });
+      commit();
+      if (n) webStartSim(0.6);
+      toast(n + ' fio(s) criado(s).');
+    }, 'Criar fios marcados');
+  }
+  function readImageFile(file) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('Não foi possível abrir a imagem.')); };
+      img.src = url;
+    });
+  }
+  function webNodeForm(n) {
+    var isNew = !n, d = n || { type: 'personagem' };
+    var o = n && n.refKind ? webOriginal(n) : null;
+    var body = '<label class="field"><span>Nome *</span><input type="text" name="wname" maxlength="80" value="' + esc(d.name || '') + '"' + (o ? ' disabled' : '') + '></label>' +
+      (o ? '<p class="hint">Ligado ao original no Mundo Vivo: renomeie lá e o nó acompanha.</p>' : '') +
+      (n && n.removed ? '<p class="hint">O original foi excluído; este nó agora é manual e aparece como "(removido)".</p>' : '') +
+      '<label class="field"><span>Tipo</span><select name="wtype">' + WEB_NODE_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === d.type ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="field"><span>Descrição pública (os jogadores podem ver)</span><textarea name="wdesc" rows="3">' + esc(d.description || '') + '</textarea></label>' +
+      '<label class="field"><span>Imagem (link) — opcional</span><input type="text" name="wimg" value="' + esc(d.image && !/^data:/.test(d.image) ? d.image : '') + '" placeholder="https://…"></label>' +
+      '<label class="field"><span>…ou enviar uma imagem (reduzida para 256 px)</span><input type="file" name="wfile" accept="image/png,image/jpeg,image/webp"></label>' +
+      (d.image ? '<label class="check"><input type="checkbox" name="wnoimg"> Remover a imagem atual</label>' : '') +
+      '<label class="field"><span>Notas do mestre (nunca aparecem para os jogadores)</span><textarea name="wnotes" rows="3">' + esc(d.notes || '') + '</textarea></label>';
+    openModal(isNew ? 'Novo nó' : 'Editar nó', body, function (form) {
+      var el = form.elements, name = o ? o.name : el['wname'].value.trim();
+      if (!name) return 'Dê um nome ao nó.';
+      var file = el['wfile'].files[0], link = el['wimg'].value.trim();
+      if (link && !/^https?:\/\//i.test(link)) return 'O link da imagem precisa começar com http:// ou https://.';
+      var target = n || { id: uid(), refKind: '', refId: '', removed: false, x: null, y: null, pinned: false };
+      target.name = name; target.type = el['wtype'].value; target.description = el['wdesc'].value.trim(); target.notes = el['wnotes'].value.trim();
+      if (el['wnoimg'] && el['wnoimg'].checked) target.image = '';
+      if (link) target.image = link;
+      if (isNew) { target.image = target.image || ''; state.web.nodes.push({ id: target.id, type: target.type, name: target.name, description: target.description, image: target.image, notes: target.notes, refKind: '', refId: '', removed: false, x: null, y: null, pinned: false }); }
+      var finish = function () { commit(); if (isNew) { webStartSim(0.6); web.selected = target.id; renderWebSide(); } toast(isNew ? 'Nó criado.' : 'Nó atualizado.'); };
+      if (file) {
+        readImageFile(file).then(function (url) { var t = findWebNode(target.id); if (t) t.image = url; finish(); }, function (e) { toast(e.message); finish(); });
+      } else finish();
+    }, isNew ? 'Criar nó' : 'Salvar');
+  }
+  function webDeleteNode(n) {
+    if (!n) return;
+    var links = state.web.links.filter(function (l) { return l.from === n.id || l.to === n.id; }).length;
+    if (!confirm('Excluir o nó "' + webLabel(n) + '" da teia?' + (links ? '\n\nOs ' + links + ' fio(s) ligados a ele também serão excluídos.' : '') + (n.refKind ? '\n\nO original no Mundo Vivo não é apagado.' : ''))) return;
+    state.web.nodes = state.web.nodes.filter(function (x) { return x !== n; });
+    state.web.links = state.web.links.filter(function (l) { return l.from !== n.id && l.to !== n.id; });
+    if (web.selected === n.id) web.selected = null;
+    if (web.center === n.id) web.center = null;
+    web.path = null;
+    commit();
+    if (web.mode === 'teia') webAfterFilter();
+    toast('Nó excluído.');
+  }
+  function webLinkForm(l, from, to) {
+    var isNew = !l, d = l || { from: from, to: to, label: '', type: 'alianca', direction: 'seta', visibility: 'publico' };
+    var a = findWebNode(d.from), b = findWebNode(d.to);
+    if (!a || !b) return;
+    function opts(list, val) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+    var body = '<p style="margin:0"><b>' + esc(webLabel(a)) + '</b> → <b>' + esc(webLabel(b)) + '</b> ' +
+        '<label class="check" style="display:inline-flex;margin-left:8px"><input type="checkbox" name="lswap"> inverter</label></p>' +
+      '<label class="field"><span>Rótulo</span><input type="text" name="llabel" maxlength="60" list="webLabels" value="' + esc(d.label) + '" placeholder="Ex.: irmão de, trai, deve favor a">' +
+        '<datalist id="webLabels">' + ['irmão de', 'irmã de', 'filho de', 'trai', 'deve favor a', 'protege', 'odeia', 'ama', 'chantageia', 'serve a', 'membro de', 'controla', 'procura', 'esconde'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></label>' +
+      '<div class="grid2"><label class="field"><span>Tipo</span><select name="ltype">' + opts(WEB_LINK_TYPES, d.type) + '</select></label>' +
+      '<label class="field"><span>Direção</span><select name="ldir">' + opts(WEB_DIRECTIONS, d.direction) + '</select></label></div>' +
+      '<div class="field"><span style="font-size:13px;color:var(--muted)">Quem sabe</span><div class="seg-choice">' +
+        '<label><input type="radio" name="lvis" value="publico"' + (d.visibility !== 'secreto' ? ' checked' : '') + '><span>Público (os jogadores sabem)</span></label>' +
+        '<label><input type="radio" name="lvis" value="secreto"' + (d.visibility === 'secreto' ? ' checked' : '') + '><span>🔒 Secreto</span></label></div></div>';
+    openModal(isNew ? 'Novo fio' : 'Editar fio', body, function (form) {
+      var el = form.elements, fr = d.from, tt = d.to;
+      if (el['lswap'].checked) { var x = fr; fr = tt; tt = x; }
+      var data = { from: fr, to: tt, label: el['llabel'].value.trim(), type: el['ltype'].value, direction: el['ldir'].value, visibility: form.querySelector('[name=lvis]:checked').value };
+      if (isNew) {
+        if (state.web.links.some(function (y) { return y.from === data.from && y.to === data.to && y.label === data.label && y.type === data.type; })) return 'Esse fio já existe.';
+        state.web.links.push({ id: uid(), from: data.from, to: data.to, label: data.label, type: data.type, direction: data.direction, visibility: data.visibility, threadId: '' });
+        web.selLink = state.web.links[state.web.links.length - 1].id; web.selected = null;
+      } else Object.keys(data).forEach(function (k) { l[k] = data[k]; });
+      commit();
+      if (isNew && web.mode === 'livre') webStartSim(0.4);
+      if (web.mode === 'teia') webAfterFilter();
+      toast(isNew ? 'Fio criado.' : 'Fio atualizado.');
+    }, isNew ? 'Criar fio' : 'Salvar');
+  }
+  function webDeleteLink(l) {
+    if (!l || !confirm('Excluir o fio "' + (l.label || linkStyle(l.type)[1]) + '"?')) return;
+    state.web.links = state.web.links.filter(function (x) { return x !== l; });
+    if (web.selLink === l.id) web.selLink = null;
+    web.path = null;
+    commit();
+    if (web.mode === 'teia') webAfterFilter();
+    toast('Fio excluído.');
+  }
+  function webLinkToThread(l) {
+    if (!l) return;
+    if (l.threadId && findThread(l.threadId)) { threadForm(findThread(l.threadId)); return; }
+    var a = findWebNode(l.from), b = findWebNode(l.to), ends = [a, b];
+    var pre = { title: webLabel(a) + ' ' + (l.label || linkStyle(l.type)[1].toLowerCase()) + ' ' + webLabel(b), type: l.type === 'divida' ? 'divida' : 'misterio',
+      description: 'Fio secreto da teia (' + linkStyle(l.type)[1].toLowerCase() + '): ' + webLabel(a) + ' → ' + webLabel(b) + '.', webLinkId: l.id };
+    ends.forEach(function (n) {
+      if (n.refKind === 'npc' && !pre.npcId) pre.npcId = n.refId;
+      if (n.refKind === 'faction' && !pre.factionId) pre.factionId = n.refId;
+      if (n.refKind === 'region' && !pre.regionId) pre.regionId = n.refId;
+    });
+    threadForm(null, pre);
+  }
+  function webOpenOriginal(n) {
+    if (!n || !n.refKind) return;
+    if (n.refKind === 'npc') npcSheet(n.refId);
+    else if (n.refKind === 'region') regionSheet(n.refId);
+    else { setTab('factions'); var card = document.querySelector('[data-faction="' + n.refId + '"]'); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }
+
+  /* ----- painel lateral ----- */
+  function linkRowHTML(l, me) {
+    var other = findWebNode(l.from === me ? l.to : l.from), st = linkStyle(l.type);
+    var arrow = l.direction === 'mutua' ? '↔' : l.direction === 'sem' ? '—' : l.from === me ? '→' : '←';
+    return '<div class="link-row" data-act="webselnode" data-node="' + other.id + '"><span style="color:' + st[2] + '">' + arrow + '</span>' +
+      '<span style="flex:1;min-width:0">' + esc(l.label || st[1].toLowerCase()) + ' <b>' + esc(webLabel(other)) + '</b></span>' +
+      (!web.players && l.visibility === 'secreto' ? '<span title="Secreto">🔒</span>' : '') + '</div>';
+  }
+  function renderWebSide() {
+    var box = $('webDetail'), vis = webVisible();
+    var n = web.selected && vis.ok[web.selected] ? findWebNode(web.selected) : null;
+    var l = !n && web.selLink ? findWebLink(web.selLink) : null;
+    if (l && !webVisibleLinks().some(function (x) { return x.id === l.id; })) l = null;
+    if (n) {
+      var links = vis.links.filter(function (x) { return x.from === n.id || x.to === n.id; });
+      var tp = WEB_NODE_TYPES.filter(function (t) { return t[0] === n.type; })[0];
+      box.innerHTML = '<h3><span>' + esc(webLabel(n)) + '</span><span class="badge" style="color:' + tp[2] + ';border-color:' + tp[2] + '">' + tp[1] + '</span></h3>' +
+        (n.image ? '<img src="' + esc(n.image) + '" alt="" style="max-width:100%;max-height:160px;border-radius:8px;object-fit:cover">' : '') +
+        (n.description ? '<p>' + esc(n.description) + '</p>' : '<p class="hint">Sem descrição pública.</p>') +
+        (!web.players && n.notes ? '<div><div class="label">Notas do mestre</div><p>' + esc(n.notes) + '</p></div>' : '') +
+        (web.mode === 'teia' && web.center === n.id && web.rings && web.rings.looseCount ? '<p class="hint">' + web.rings.looseCount + ' nó(s) sem ligação com ' + esc(webLabel(n)) + ' ficam no anel externo tracejado (afaste o zoom para ver).</p>' : '') +
+        (!web.players && n.refKind ? '<p class="hint">Ligado ao original (' + ({ npc: 'NPC', faction: 'facção', region: 'região' })[n.refKind] + ').</p>' : '') +
+        '<div class="label">Fios (' + links.length + ')</div>' + (links.length ? '<div class="name-out">' + links.map(function (x) { return linkRowHTML(x, n.id); }).join('') + '</div>' : '<p class="hint">Nenhum fio.</p>') +
+        (web.players ? '' : '<div class="actions">' +
+          '<button class="small" data-act="webcenter" data-node="' + n.id + '">🕸 Centralizar</button>' +
+          '<button class="small" data-act="webeditnode" data-node="' + n.id + '">Editar</button>' +
+          (n.refKind ? '<button class="small" data-act="webopen" data-node="' + n.id + '">Abrir original</button>' : '') +
+          (n.pinned && web.mode === 'livre' ? '<button class="small" data-act="webunpin" data-node="' + n.id + '">📌 Soltar posição</button>' : '') +
+          '<button class="small danger" data-act="webdelnode" data-node="' + n.id + '">Excluir</button></div>');
+    } else if (l) {
+      var a = findWebNode(l.from), b = findWebNode(l.to), st = linkStyle(l.type);
+      var arrow = l.direction === 'mutua' ? '↔' : l.direction === 'sem' ? '—' : '→';
+      box.innerHTML = '<h3><span>Fio</span><span class="badge" style="color:' + st[2] + ';border-color:' + st[2] + '">' + st[1] + '</span></h3>' +
+        '<p><b>' + esc(webLabel(a)) + '</b> ' + arrow + ' <i>' + esc(l.label || st[1].toLowerCase()) + '</i> ' + arrow + ' <b>' + esc(webLabel(b)) + '</b></p>' +
+        (web.players ? '' : '<p class="hint">' + (l.visibility === 'secreto' ? '🔒 Secreto: os jogadores não sabem.' : 'Público: os jogadores sabem.') + '</p>' +
+          '<div class="actions"><button class="small" data-act="webeditlink" data-link="' + l.id + '">Editar</button>' +
+          (l.visibility === 'secreto' ? '<button class="small" data-act="weblink2thread" data-link="' + l.id + '">🧵 ' + (l.threadId && findThread(l.threadId) ? 'Ver fio solto' : 'Virar fio solto') + '</button>' : '') +
+          '<button class="small danger" data-act="webdellink" data-link="' + l.id + '">Excluir</button></div>');
+    } else {
+      box.innerHTML = '<h3><span>' + (web.players ? 'Visão dos jogadores' : 'Teia') + '</span></h3>' +
+        (state.web.nodes.length ? '<p class="hint">Toque em um nó para ver seus fios. ' + (web.mode === 'teia' ? 'No modo teia, o nó tocado vai para o centro.' : 'Arraste um nó para fixar a posição.') + '</p>' :
+          '<p class="hint">A teia está vazia. Use <b>⇩ Importar do Mundo Vivo</b> ou crie um nó.</p>');
+    }
+  }
+  function renderWebLegend() {
+    $('webLegend').innerHTML = '<h3><span>Legenda</span></h3><div class="legend">' +
+      WEB_NODE_TYPES.map(function (t) { return '<div class="item"><svg width="22" height="22" viewBox="-13 -13 26 26">' + shapePath(t[0], 10) + ' fill="#1b1f27" stroke="' + t[2] + '" stroke-width="2.5"/></svg>' + t[1] + '</div>'; }).join('') +
+      WEB_LINK_TYPES.map(function (t) { return '<div class="item"><svg width="34" height="10"><line x1="1" y1="5" x2="33" y2="5" stroke="' + t[2] + '" stroke-width="2.5"' + (t[3] ? ' stroke-dasharray="' + t[3] + '"' : '') + '/></svg>' + t[1] + '</div>'; }).join('') + '</div>';
+  }
+  function renderWebTab() {
+    if (syncWebRefs(state.web, state)) save();
+    var vis = webVisible();
+    $('webMasterTools').style.display = web.players ? 'none' : '';
+    $('webLinkBtn').classList.toggle('on', web.linkMode);
+    $('webModeBtn').classList.toggle('on', web.mode === 'teia');
+    $('webModeBtn').textContent = web.mode === 'teia' ? '🕸 Modo teia (ligado)' : '🕸 Modo teia';
+    $('webPlayersBtn').classList.toggle('on', web.players);
+    $('webPlayersBtn').textContent = web.players ? '👁 Modo jogadores (ligado)' : '👁 Modo jogadores';
+    $('webViewport').classList.toggle('linking', web.linkMode);
+    $('webFilters').innerHTML = '<span class="hint">Nós:</span>' + WEB_NODE_TYPES.map(function (t) {
+        return '<button type="button" class="filter-chip' + (web.hideNode[t[0]] ? ' off' : '') + '" data-act="webfilternode" data-type="' + t[0] + '" style="color:' + t[2] + '">' + t[1] + '</button>';
+      }).join('') + '<span class="hint" style="margin-left:6px">Fios:</span>' + WEB_LINK_TYPES.map(function (t) {
+        return '<button type="button" class="filter-chip' + (web.hideLink[t[0]] ? ' off' : '') + '" data-act="webfilterlink" data-type="' + t[0] + '" style="color:' + t[2] + '">' + t[1] + '</button>';
+      }).join('');
+    var names = vis.nodes.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'pt-BR'); });
+    $('webNames').innerHTML = names.map(function (n) { return '<option value="' + esc(webLabel(n)) + '">'; }).join('');
+    ['pathFrom', 'pathTo'].forEach(function (idSel, i) {
+      var sel = $(idSel), prev = sel.value;
+      sel.innerHTML = '<option value="">' + (i ? 'Até…' : 'De…') + '</option>' + names.map(function (n) { return '<option value="' + n.id + '">' + esc(webLabel(n)) + '</option>'; }).join('');
+      if (vis.ok[prev]) sel.value = prev;
+    });
+    $('webCount').textContent = state.web.nodes.length ? '(' + state.web.nodes.length + ')' : '';
+    if (web.mode === 'teia' && web.center && !vis.ok[web.center]) web.center = null;
+    if (web.mode === 'teia' && !web.center && vis.nodes.length) webSetCenter(vis.nodes[0].id, true);
+    if (web.mode === 'teia' && web.center && !web.anim) {
+      // nós novos ou removidos: recalcula os anéis sem animação
+      var lay = webRingLayout(web.center);
+      if (Object.keys(lay.pos).length !== Object.keys(web.disp).length) webSetCenter(web.center, true);
+    }
+    if (web.mode === 'livre' && state.web.nodes.some(function (n) { return n.x == null; }) && !web.sim.running) webStartSim(0.8);
+    renderWebSide();
+    renderWebLegend();
+    if (!web.fitted && $('webViewport').clientWidth) { if (web.mode === 'teia') webFitRings(); else webFit(); }
+    webDraw();
+  }
+  function webInfo() {
+    var vis = webVisible(), pos = {};
+    vis.nodes.forEach(function (n) { var p = webPos(n.id); if (p) pos[n.id] = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }; });
+    return { mode: web.mode, center: web.center, selected: web.selected, players: web.players, visibleNodes: vis.nodes.map(function (n) { return n.id; }),
+      visibleLinks: vis.links.map(function (l) { return l.id; }), pos: pos, radii: web.rings ? web.rings.radii : [], path: web.path, s: web.s, tx: web.tx, ty: web.ty };
+  }
+
+  /* ----- visão dos jogadores: tela limpa e PNG ----- */
+  // SVG independente. opts: { players, fit (enquadrar tudo) ou visão atual, width, height, images: 'data' }
+  function webSVGString(opts) {
+    var W = opts.width, H = opts.height, s = web.s, tx = web.tx, ty = web.ty;
+    var saveSel = { selected: web.selected, selLink: web.selLink, path: web.path, players: web.players };
+    web.players = !!opts.players;
+    if (opts.players) { web.selected = null; web.selLink = null; web.path = null; }
+    if (opts.fit) {
+      var b = webBBox(webVisible().nodes.map(function (n) { return n.id; }));
+      if (web.mode === 'teia' && web.rings) { var R = web.rings.radii[web.rings.radii.length - 1] + 70; b = { x0: -R, y0: -R, x1: R, y1: R + WEB_GAP }; }
+      if (b) { s = Math.min(W / (b.x1 - b.x0 + 40), H / (b.y1 - b.y0 + 40), 1.6); tx = W / 2 - (b.x0 + b.x1) / 2 * s; ty = H / 2 - (b.y0 + b.y1) / 2 * s; }
+    }
+    var inner = webSceneMarkup({ players: !!opts.players, master: !opts.players, images: opts.images });
+    web.selected = saveSel.selected; web.selLink = saveSel.selLink; web.path = saveSel.path; web.players = saveSel.players;
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">' +
+      webDefs() + '<rect width="100%" height="100%" fill="#0f1115"/>' +
+      '<g transform="translate(' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ') scale(' + s.toFixed(4) + ')">' + inner + '</g></svg>';
+  }
+  function webPlayersScreen() {
+    if (!webVisible().nodes.length) { toast('A teia está vazia.'); return; }
+    var svg = webSVGString({ players: true, fit: true, width: 1600, height: 1000 });
+    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Teia</title>' +
+      '<style>html,body{margin:0;height:100%;background:#0f1115}svg{width:100vw;height:100vh;display:block}</style></head><body>' +
+      svg.replace('<svg ', '<svg preserveAspectRatio="xMidYMid meet" ') + '</body></html>';
+    var w = null;
+    try { w = window.open('', 'mundoVivoTeia'); } catch (e) { w = null; }
+    if (w && w.document) { w.document.open(); w.document.write(html); w.document.close(); toast('Tela dos jogadores aberta (sem fios secretos nem notas).'); return; }
+    var url = URL.createObjectURL(new Blob([html], { type: 'text/html' })), a = document.createElement('a');
+    a.href = url; a.download = 'teia-jogadores.html'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('O navegador bloqueou a nova janela; a tela foi baixada como arquivo.');
+  }
+  function webExportPNG() {
+    var vp = $('webViewport'), W = vp.clientWidth || 1200, H = vp.clientHeight || 800, k = 2;
+    if (!webVisible().nodes.length) { toast('A teia está vazia.'); return; }
+    // imagens de outros sites bloqueiam a exportação do canvas: só as enviadas (data:) entram no PNG
+    var svg = webSVGString({ players: web.players, fit: false, width: W, height: H, images: 'data' });
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement('canvas');
+      c.width = W * k; c.height = H * k;
+      var ctx = c.getContext('2d');
+      ctx.scale(k, k);
+      ctx.drawImage(img, 0, 0, W, H);
+      try {
+        c.toBlob(function (blob) {
+          if (!blob) { toast('Não foi possível gerar o PNG.'); return; }
+          var url = URL.createObjectURL(blob), a = document.createElement('a');
+          a.href = url; a.download = 'teia' + (web.players ? '-jogadores' : '') + '.png';
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          toast('PNG exportado' + (web.players ? ' (visão dos jogadores).' : '.'));
+        }, 'image/png');
+      } catch (e) { toast('Não foi possível gerar o PNG: ' + e.message); }
+    };
+    img.onerror = function () { toast('Não foi possível gerar o PNG.'); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
   /* ===================== IMPORTAR / EXPORTAR ===================== */
   function exportJSON() {
     lastJob = collectImages().then(function (images) {
@@ -4282,6 +5308,7 @@
   /* ===================== EVENTOS ===================== */
   function setTab(tab) {
     $('main').className = 'tab-' + tab;
+    if (tab === 'web') webOnShow();
     if (tab === 'map') refreshView(); // ler clientWidth força o layout: o ajuste acontece já neste quadro
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   }
@@ -4325,6 +5352,11 @@
     if (!confirm('Apagar todas as facções e a crônica e começar um mundo novo? (Exporte antes se quiser guardar.)')) return;
     state = emptyState(); editingEntry = null; taggingEntry = null; resetUI(); lastJob = replaceImages({}); commit(); toast('Mundo novo criado.');
   });
+  // teia
+  $('webSearch').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); webSearch(ev.target.value); } });
+  $('webSearch').addEventListener('change', function (ev) { webSearch(ev.target.value); });
+  window.addEventListener('resize', function () { if ($('main').className === 'tab-web') webDraw(); });
+  bindWebViewport($('webViewport'));
   // músicas
   $('quickUrl').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); quickTrack(); } });
   $('quickName').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); quickTrack(); } });
@@ -4465,6 +5497,32 @@
         if (h2) { var linkedT = threadOfHook(h2.id); if (linkedT) threadForm(linkedT); else threadForm(null, threadFromHook(h2)); }
         break;
       case 'threadquick': quickThread(); break;
+      case 'webimport': webImport(); break;
+      case 'webnode': webNodeForm(null); break;
+      case 'weblinkmode': web.linkMode = !web.linkMode; web.linkFrom = null; renderWebTab(); toast(web.linkMode ? 'Modo ligar: arraste de um nó a outro, ou toque em dois nós.' : 'Modo ligar desligado.'); break;
+      case 'websuggest': webSuggest(); break;
+      case 'webrelayout': webRelayout(); break;
+      case 'webmode': webToggleMode(); break;
+      case 'webplayers': web.players = !web.players; web.selected = null; web.selLink = null; web.path = null; web.linkMode = false; webAfterFilter(); toast(web.players ? 'Modo jogadores: fios secretos e notas escondidos.' : 'Modo jogadores desligado.'); break;
+      case 'webscreen': webPlayersScreen(); break;
+      case 'webpng': webExportPNG(); break;
+      case 'webzoomin': case 'webzoomout': webZoomButton(act === 'webzoomin' ? 1.3 : 1 / 1.3); break;
+      case 'webfit': webFit(); webDraw(); break;
+      case 'webfilternode': web.hideNode[b.dataset.type] = !web.hideNode[b.dataset.type]; webAfterFilter(); break;
+      case 'webfilterlink': web.hideLink[b.dataset.type] = !web.hideLink[b.dataset.type]; webAfterFilter(); break;
+      case 'webpath': webShowPath(); break;
+      case 'webpathclear': web.path = null; $('pathText').innerHTML = ''; webDraw(); break;
+      case 'webselnode': webSelectNode(b.dataset.node, true); break;
+      case 'websellink': web.selLink = b.dataset.link; web.selected = null; renderWebSide(); webDraw(); break;
+      case 'webeditnode': webNodeForm(findWebNode(b.dataset.node)); break;
+      case 'webdelnode': webDeleteNode(findWebNode(b.dataset.node)); break;
+      case 'webunpin': var un = findWebNode(b.dataset.node); if (un) { un.pinned = false; save(); webStartSim(0.6); renderWebSide(); } break;
+      case 'webcenter': web.mode = 'teia'; webSetCenter(b.dataset.node); renderWebTab(); break;
+      case 'webopen': webOpenOriginal(findWebNode(b.dataset.node)); break;
+      case 'webeditlink': var el0 = findWebLink(b.dataset.link); if (el0) webLinkForm(el0); break;
+      case 'webdellink': webDeleteLink(findWebLink(b.dataset.link)); break;
+      case 'weblink2thread': webLinkToThread(findWebLink(b.dataset.link)); break;
+      case 'webview': viewInWeb(b.dataset.kind, b.dataset.id); break;
       case 'trackquick': quickTrack(); break;
       case 'tracknew': trackForm(null); break;
       case 'trackedit': trackForm(findTrack(b.dataset.track)); break;
@@ -4601,6 +5659,9 @@
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && $('modalRoot').innerHTML) closeModal(); });
 
   render();
+  if (loadFailed) setTimeout(function () {
+    toast('Não foi possível abrir o mundo salvo. Uma cópia dos dados foi guardada no navegador (mundoVivo.v1.copia-de-seguranca). Exporte um backup antes de continuar.');
+  }, 300);
 
   // Interface para testes automatizados (não interfere no uso normal)
   window.MundoVivo = {
@@ -4620,6 +5681,10 @@
     playersHTML: function (scope) { return playersHTML(playersRumors(scope)); },
     setD20: function (fn) { d20Override = fn || null; },
     combat: function () { return clone(state.panel.combat); },
+    webFinish: function () { webFinish(); return true; },
+    webInfo: function () { return webInfo(); },
+    webSVG: function (players) { return webSVGString({ players: !!players, fit: true, width: 1200, height: 800 }); },
+    webPath: function (a, b) { var p = webFindPath(a, b); return p ? p.nodes : null; },
     commands: function (plId, sceneId) { var pl = findPlaylist(plId); return pl ? commandsFor(pl, sceneId ? findScene(sceneId, pl) : null).text : ''; },
     view: function () { var m = currentMap(); return m ? clone(mapView[m.id] || null) : null; },
     deleteFaction: function (id) { var n = deleteFaction(id); commit(); return n; },
